@@ -1,0 +1,20 @@
+# OpenPath runtime state (contains your Bearer token!)
+openpath_config.json
+openpath_config.json.tmp
+openpath_config.json.corrupt
+openpath_audit.db
+openpath_audit.db-wal
+openpath_audit.db-shm
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Local binaries
+bin/
+
+# OS
+.DS_Store
+Thumbs.db

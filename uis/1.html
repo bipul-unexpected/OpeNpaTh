@@ -1,0 +1,457 @@
+<!DOCTYPE html><html class="dark" lang="en"><head><meta charset="utf-8"><meta content="width=device-width, initial-scale=1.0" name="viewport"><meta content="web_dashboard" name="shell-type"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"><link href="https://fonts.googleapis.com" rel="preconnect"><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&amp;family=JetBrains+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-tertiary": "#452b00", "on-primary": "#5c1902", "on-surface-variant": "#dbc1b9", "error": "#ffb4ab", "inverse-surface": "#e6e2dc", "secondary": "#86d8a2", "on-tertiary-fixed-variant": "#633f00", "primary-fixed": "#ffdbd0", "on-primary-fixed-variant": "#7a2f15", "on-primary-fixed": "#390b00", "primary-fixed-dim": "#ffb59e", "inverse-primary": "#99462a", "on-error": "#690005", "primary-container": "#d97757", "secondary-container": "#02653a", "surface-tint": "#ffb59e", "on-tertiary-container": "#3e2600", "on-primary-container": "#541400", "surface-variant": "#363531", "on-secondary-container": "#8cdfa9", "tertiary": "#feb956", "error-container": "#93000a", "surface-container-high": "#2b2a27", "surface-bright": "#3b3935", "surface-container": "#211f1c", "outline": "#a38c85", "on-secondary-fixed-variant": "#00522e", "secondary-fixed-dim": "#86d8a2", "on-error-container": "#ffdad6", "outline-variant": "#55433d", "surface-dim": "#141310", "inverse-on-surface": "#32302d", "tertiary-container": "#c38626", "secondary-fixed": "#a1f5bd", "background": "#141310", "surface-container-lowest": "#0f0e0b", "on-secondary": "#00391e", "tertiary-fixed": "#ffddb4", "on-surface": "#e6e2dc", "tertiary-fixed-dim": "#feb956", "on-background": "#e6e2dc", "on-tertiary-fixed": "#291800", "surface": "#141310", "surface-container-low": "#1d1b18", "primary": "#ffb59e", "surface-container-highest": "#363531", "on-secondary-fixed": "#00210f" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-sm": "0.5rem", "space-lg": "1rem", "margin": "1rem", "space-xl": "1.5rem", "gutter": "0.75rem", "space-md": "0.75rem", "space-xs": "0.25rem" }, "fontFamily": { "code-lg": [ "JetBrains Mono" ], "headline-md": [ "Newsreader" ], "headline-sm": [ "Inter" ], "label-caps": [ "JetBrains Mono" ], "code-md": [ "JetBrains Mono" ], "body-sm": [ "Inter" ], "body-md": [ "Inter" ], "display-lg": [ "Newsreader" ], "display-lg-mobile": [ "Newsreader" ], "code-sm": [ "JetBrains Mono" ], "body-lg": [ "Inter" ] }, "fontSize": { "code-lg": [ "13px", { "lineHeight": "18px", "letterSpacing": "-0.01em", "fontWeight": "400" } ], "headline-md": [ "22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "400" } ], "headline-sm": [ "16px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" } ], "label-caps": [ "10px", { "lineHeight": "12px", "letterSpacing": "0.06em", "fontWeight": "600" } ], "code-md": [ "12px", { "lineHeight": "16px", "letterSpacing": "-0.005em", "fontWeight": "400" } ], "body-sm": [ "12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "400" } ], "body-md": [ "13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" } ], "display-lg": [ "32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "400" } ], "display-lg-mobile": [ "26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "400" } ], "code-sm": [ "11px", { "lineHeight": "14px", "letterSpacing": "0em", "fontWeight": "400" } ], "body-lg": [ "14px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" } ] } } } };</script></head><body class="bg-background font-body-md text-on-surface antialiased"><header class="fixed top-0 left-0 right-0 h-16 z-50 bg-surface-container-lowest/90 backdrop-blur-md shadow-[0_1px_8px_rgba(0,0,0,0.4)] flex items-center justify-between px-margin select-none"><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs"><div class="w-7 h-7 rounded bg-primary-container flex items-center justify-center text-on-primary-container font-headline-sm text-headline-sm font-bold shadow-[0_1px_2px_rgba(0,0,0,0.3)]">OP</div><span class="font-headline-md text-headline-md text-on-surface tracking-tight font-medium">OpenPath</span></div><span class="bg-surface-container-high px-space-xs py-0.5 rounded text-on-surface-variant font-label-caps text-label-caps uppercase">v1.0.0-local</span><div class="h-4 w-px bg-surface-variant mx-space-xs"></div><div class="flex items-center gap-space-xs bg-surface-container-low px-space-sm py-1 rounded"><span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span><span class="font-code-sm text-code-sm text-on-surface-variant">Connected: <span class="text-on-surface">Grok-3 Sandbox</span> • <span class="text-secondary">42ms ping</span></span></div><div class="flex items-center gap-space-xs bg-surface-container-low px-space-sm py-1 rounded text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"><span class="material-symbols-outlined text-[15px] text-tertiary">shield_lock</span><span class="font-code-sm text-code-sm text-on-surface">D:\Projects\AI_Workspace</span><span class="material-symbols-outlined text-[14px]">folder_open</span></div></div><div class="flex items-center gap-space-lg"><div class="flex items-center bg-surface-container-low p-0.5 rounded"><button class="px-space-sm py-1 rounded font-code-sm text-code-sm text-on-surface-variant hover:text-on-surface transition-colors" type="button">Full Autonomous</button><button class="px-space-sm py-1 rounded font-code-sm text-code-sm bg-surface-container-high text-primary font-medium shadow-[0_1px_2px_rgba(0,0,0,0.2)]" type="button">Smart Hybrid</button><button class="px-space-sm py-1 rounded font-code-sm text-code-sm text-on-surface-variant hover:text-on-surface transition-colors" type="button">Strict Approval</button></div><button class="group relative flex flex-col items-start justify-center px-space-md py-1.5 rounded bg-error-container hover:bg-error-container/90 active:scale-[0.98] transition-all shadow-[0_2px_8px_rgba(147,0,10,0.4)]" type="button"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[18px] text-error font-bold">emergency_home</span><span class="font-label-caps text-label-caps text-error font-bold tracking-wider">MASTER STOP &amp; CRUSH</span><span class="font-code-sm text-code-sm text-error/80 ml-space-xs text-[10px]">(Ctrl+Shift+K)</span></div><span class="font-label-caps text-[9px] text-on-error-container/70 leading-none pl-[22px]">Kill Processes • Cut Tunnels • Revoke Key</span></button><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></header><aside class="fixed left-0 top-16 bottom-0 w-64 bg-surface-container-low/95 z-40 flex flex-col justify-between py-space-lg select-none"><div class="flex flex-col gap-space-lg px-space-md"><div class="px-space-sm flex items-center justify-between"><span class="font-label-caps text-label-caps uppercase text-on-surface-variant tracking-wider">Execution Fabric</span><span class="material-symbols-outlined text-[16px] text-on-surface-variant">terminal</span></div><nav class="flex flex-col gap-space-xs" data-active-classes="bg-surface-container-high text-on-surface font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.2)]"><a aria-current="page" class="flex items-center gap-space-sm px-space-md py-2 rounded transition-all bg-surface-container-high text-on-surface font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.2)]" data-path="workspace" href="#"><span class="material-symbols-outlined text-[18px]">grid_view</span><span class="font-body-md text-body-md">Workspace</span></a><a class="flex items-center gap-space-sm px-space-md py-2 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="connection-studio" href="#"><span class="material-symbols-outlined text-[18px]">hub</span><span class="font-body-md text-body-md">Connection Studio</span></a><a class="flex items-center gap-space-sm px-space-md py-2 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="audit-telemetry" href="#"><span class="material-symbols-outlined text-[18px]">query_stats</span><span class="font-body-md text-body-md">Audit Telemetry</span></a><a class="flex items-center gap-space-sm px-space-md py-2 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="configuration" href="#"><span class="material-symbols-outlined text-[18px]">tune</span><span class="font-body-md text-body-md">Configuration</span></a></nav></div><div class="px-space-md flex flex-col gap-space-sm"><div class="bg-surface-container-lowest p-space-sm rounded flex flex-col gap-space-xs"><div class="flex items-center justify-between text-on-surface-variant font-label-caps text-label-caps uppercase"><span class="">Tunnel Bridge</span><span class="text-secondary">Secured</span></div><div class="font-code-sm text-code-sm text-on-surface truncate">wss://relay.openpath.internal/0x9b</div><div class="flex items-center justify-between text-[11px] font-code-sm text-on-surface-variant mt-1"><span class="">Sub-process Threads</span><span class="text-on-surface font-semibold">14 active</span></div></div><div class="px-space-sm flex items-center justify-between text-on-surface-variant font-code-sm text-code-sm"><span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>Bridge 127.0.0.1:8088</span><span class="hover:text-on-surface cursor-pointer">Logs →</span></div></div></aside><div class="pl-64"><main class="w-full min-h-screen pt-16 bg-surface px-margin"><div class="flex flex-col w-full">
+<!-- Sub-Header Status Strip & Telemetry -->
+<section class="w-full bg-surface-container-low px-space-lg py-space-sm mb-space-md rounded flex items-center justify-between shadow-sm">
+<div class="flex items-center gap-space-lg min-w-0">
+<div class="flex items-center gap-space-xs shrink-0">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-label-caps text-label-caps text-on-surface uppercase">Supervised Session #0x92FB</span>
+</div>
+<div class="flex items-center gap-space-xs font-code-sm text-code-sm text-on-surface-variant truncate">
+<span class="">Kernel Bridge:</span>
+<span class="text-on-surface font-semibold">127.0.0.1:8088</span>
+<span class="text-outline-variant font-normal">/</span>
+<span class="">Jail: <span class="text-primary font-code-sm">SANDBOX_RO_CHROOT</span></span>
+</div>
+<div class="flex items-center gap-space-xs text-secondary bg-secondary-container/20 px-space-xs py-0.5 rounded">
+<span class="material-symbols-outlined text-[13px]">lock</span>
+<span class="font-label-caps text-label-caps uppercase">Egress Enforced</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<div class="flex items-center gap-space-xs text-on-surface-variant font-code-sm text-code-sm">
+<span class="material-symbols-outlined text-[15px] text-tertiary">memory</span>
+<span class="">Host Mem: <strong class="text-on-surface font-normal">2.4 / 16.0 GB</strong></span>
+</div>
+<div class="flex items-center gap-space-xs text-on-surface-variant font-code-sm text-code-sm">
+<span class="material-symbols-outlined text-[15px] text-primary-container">speed</span>
+<span class="">Bridge Tick: <strong class="text-on-surface font-normal">1.2ms</strong></span>
+</div>
+<button class="bg-surface-container-high hover:bg-surface-bright text-on-surface px-space-sm py-1 rounded font-code-sm text-code-sm flex items-center gap-1 shadow-sm transition-all" title="Inspect Active Socket">
+<span class="material-symbols-outlined text-[14px]">tune</span>
+<span class="">Bridge Settings</span>
+</button>
+</div>
+</section>
+<!-- 3-Pane Viewport Grid (Left 280px, Center Flex, Right 340px) -->
+<div class="grid grid-cols-12 gap-gutter items-start">
+<!-- LEFT PANEL: Navigation & Workspace Jail Sidebar (col-span-3, ~280px equivalent on 1440) -->
+<aside class="col-span-12 xl:col-span-3 flex flex-col gap-gutter">
+<!-- Granular Permissions Card -->
+<div class="bg-surface-container rounded-lg p-space-md shadow-md flex flex-col gap-space-sm">
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[16px] text-primary">security</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Jail Permissions</h2>
+</div>
+<span class="bg-secondary-container/30 text-secondary font-label-caps text-label-caps px-1.5 py-0.5 rounded uppercase">Strict Mode</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-tight">System boundaries enforced on sub-process threads.</p>
+<div class="flex flex-col gap-space-xs mt-space-xs">
+<!-- Switch 1 -->
+<label class="flex items-center justify-between p-space-xs rounded hover:bg-surface-container-high cursor-pointer transition-colors">
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface font-medium leading-none">Terminal Execution</span>
+<span class="font-code-sm text-[10px] text-on-surface-variant mt-0.5">Full Shell Access via PTY</span>
+</div>
+<input checked="" class="accent-primary-container h-4 w-4 rounded cursor-pointer" type="checkbox">
+</label>
+<!-- Switch 2 -->
+<label class="flex items-center justify-between p-space-xs rounded hover:bg-surface-container-high cursor-pointer transition-colors">
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface font-medium leading-none">File Create &amp; Write</span>
+<span class="font-code-sm text-[10px] text-on-surface-variant mt-0.5">Workspace mutation allowed</span>
+</div>
+<input checked="" class="accent-primary-container h-4 w-4 rounded cursor-pointer" type="checkbox">
+</label>
+<!-- Switch 3 -->
+<label class="flex items-center justify-between p-space-xs rounded hover:bg-surface-container-high cursor-pointer transition-colors">
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface font-medium leading-none">File Read &amp; Tree Sync</span>
+<span class="font-code-sm text-[10px] text-on-surface-variant mt-0.5">Continuous file watching</span>
+</div>
+<input checked="" class="accent-primary-container h-4 w-4 rounded cursor-pointer" type="checkbox">
+</label>
+<!-- Switch 4 -->
+<label class="flex items-center justify-between p-space-xs rounded hover:bg-surface-container-high cursor-pointer transition-colors">
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface font-medium leading-none">File &amp; Folder Delete</span>
+<span class="font-code-sm text-[10px] text-error mt-0.5">Protected (Prompts confirm)</span>
+</div>
+<input checked="" class="accent-primary-container h-4 w-4 rounded cursor-pointer" type="checkbox">
+</label>
+</div>
+</div>
+<!-- Live Workspace File Tree Explorer -->
+<div class="bg-surface-container rounded-lg p-space-md shadow-md flex flex-col gap-space-sm">
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[16px] text-tertiary">folder_supervised</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Workspace Tree</h2>
+</div>
+<span class="font-code-sm text-code-sm text-on-surface-variant font-semibold">14 watched</span>
+</div>
+<div class="bg-surface-container-lowest rounded p-space-xs font-code-sm text-code-sm flex flex-col gap-0.5">
+<!-- Folder: src -->
+<div class="flex items-center justify-between px-space-xs py-1 rounded text-on-surface hover:bg-surface-container-high cursor-pointer">
+<span class="flex items-center gap-1.5 truncate">
+<span class="material-symbols-outlined text-[15px] text-tertiary">folder_open</span>
+<span class="font-medium">src/</span>
+</span>
+<span class="text-on-surface-variant text-[10px] uppercase font-label-caps">dir</span>
+</div>
+<!-- File: src/app/page.tsx with ~ MOD -->
+<div class="flex items-center justify-between pl-space-md pr-space-xs py-1 rounded bg-surface-container-high/60 text-primary cursor-pointer">
+<span class="flex items-center gap-1.5 truncate">
+<span class="material-symbols-outlined text-[15px] text-primary">description</span>
+<span class="font-medium">src/app/page.tsx</span>
+</span>
+<span class="bg-primary-container/20 text-primary font-label-caps text-[9px] px-1 py-0.2 rounded font-bold uppercase tracking-wider">~ MOD</span>
+</div>
+<!-- File: package.json -->
+<div class="flex items-center justify-between px-space-xs py-1 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high cursor-pointer">
+<span class="flex items-center gap-1.5 truncate">
+<span class="material-symbols-outlined text-[15px]">code_blocks</span>
+<span class="">package.json</span>
+</span>
+<span class="text-on-surface-variant text-[10px]">2.1 KB</span>
+</div>
+<!-- File: .env with + NEW -->
+<div class="flex items-center justify-between px-space-xs py-1 rounded text-secondary hover:bg-surface-container-high cursor-pointer">
+<span class="flex items-center gap-1.5 truncate">
+<span class="material-symbols-outlined text-[15px] text-secondary">key</span>
+<span class="">.env</span>
+</span>
+<span class="bg-secondary-container/25 text-secondary font-label-caps text-[9px] px-1 py-0.2 rounded font-bold uppercase tracking-wider">+ NEW</span>
+</div>
+<!-- File: server.py with ~ MOD -->
+<div class="flex items-center justify-between px-space-xs py-1 rounded text-primary hover:bg-surface-container-high cursor-pointer">
+<span class="flex items-center gap-1.5 truncate">
+<span class="material-symbols-outlined text-[15px] text-primary">terminal</span>
+<span class="">server.py</span>
+</span>
+<span class="bg-primary-container/20 text-primary font-label-caps text-[9px] px-1 py-0.2 rounded font-bold uppercase tracking-wider">~ MOD</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-code-sm text-code-sm pt-space-xs">
+<span class="">Jail Root Depth: <strong>4 levels</strong></span>
+<span class="text-secondary flex items-center gap-0.5"><span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>Auto-Sync</span>
+</div>
+</div>
+<!-- Safety Time Machine (Git Snapshot) Card -->
+<div class="bg-surface-container rounded-lg p-space-md shadow-md flex flex-col gap-space-sm relative overflow-hidden">
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[16px] text-secondary">history_toggle_off</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Safety Snapshot</h2>
+</div>
+<span class="text-secondary font-label-caps text-label-caps uppercase">Auto-Guard</span>
+</div>
+<div class="bg-surface-container-lowest p-space-sm rounded flex flex-col gap-1">
+<div class="flex items-center justify-between text-on-surface">
+<span class="font-code-sm text-code-sm font-semibold">Pre-AI Checkpoint Saved</span>
+<span class="font-label-caps text-[10px] text-on-surface-variant">4 mins ago</span>
+</div>
+<div class="flex items-center gap-space-xs text-on-surface-variant font-code-sm text-[11px]">
+<span class="">Commit:</span>
+<span class="bg-surface-container-high text-on-surface px-1 py-0.5 rounded font-mono">#8f92a1</span>
+<span class="truncate">• Clean tree</span>
+</div>
+</div>
+<button class="w-full bg-surface-container-high hover:bg-surface-bright text-on-surface py-space-sm rounded font-body-sm text-body-sm font-semibold flex items-center justify-center gap-space-xs shadow-sm transition-all group" type="button">
+<span class="material-symbols-outlined text-[16px] text-tertiary group-hover:-rotate-45 transition-transform">replay</span>
+<span class="">1-Click Rollback Workspace</span>
+</button>
+</div>
+</aside>
+<!-- CENTER PANEL: Center Split Workspace (col-span-6, flex core) -->
+<main class="col-span-12 xl:col-span-6 flex flex-col gap-gutter">
+<!-- TOP HALF: Action Feed & Approval Queue -->
+<div class="bg-surface-container rounded-lg p-space-md shadow-md flex flex-col gap-space-md">
+<!-- Queue Tabs -->
+<div class="flex items-center justify-between bg-surface-container-lowest p-1 rounded">
+<div class="flex items-center gap-1">
+<button class="px-space-sm py-1 rounded bg-surface-container-high text-on-surface font-body-sm text-body-sm font-semibold flex items-center gap-1 shadow-sm">
+<span class="">Live AI Action Stream</span>
+<span class="bg-surface-container-highest px-1.5 py-0.2 rounded font-code-sm text-[10px] text-on-surface-variant">14</span>
+</button>
+<button class="px-space-sm py-1 rounded text-primary font-body-sm text-body-sm font-semibold flex items-center gap-1 bg-primary-container/15 shadow-sm">
+<span class="">Pending Approvals</span>
+<span class="bg-primary text-on-primary-container px-1.5 py-0.2 rounded font-code-sm text-[10px] font-bold">1</span>
+</button>
+<button class="px-space-sm py-1 rounded text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm flex items-center gap-1">
+<span class="">Blocked Security Events</span>
+<span class="bg-surface-container px-1.5 py-0.2 rounded font-code-sm text-[10px]">0</span>
+</button>
+</div>
+<span class="font-code-sm text-code-sm text-on-surface-variant pr-space-xs">Autonomous Gate: <strong class="text-tertiary font-normal">Active</strong></span>
+</div>
+<!-- Pending Request Card -->
+<div class="bg-surface-container-low rounded-lg p-space-md shadow-sm flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-xs">
+<span class="bg-primary-container text-on-primary font-label-caps text-label-caps px-2 py-0.5 rounded font-bold uppercase tracking-wider">TERMINAL COMMAND</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Requested by <strong>Grok-3 Agent</strong> (Bridge PID 4410)</span>
+</div>
+<span class="font-code-sm text-code-sm text-tertiary flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">hourglass_empty</span>
+              Waiting for explicit authorization
+            </span>
+</div>
+<!-- Monospace command bar with edit pencil -->
+<div class="bg-surface-container-lowest rounded p-space-sm flex items-center justify-between gap-space-sm shadow-inner">
+<div class="flex items-center gap-space-xs min-w-0">
+<span class="text-tertiary font-code-sm select-none">&gt;</span>
+<code class="font-code-md text-code-md text-on-surface font-medium truncate selection:bg-primary selection:text-on-primary">npx create-next-app@latest ./client --ts --tailwind --eslint --yes</code>
+</div>
+<button class="text-on-surface-variant hover:text-on-surface p-1 rounded hover:bg-surface-container-high transition-colors" title="Edit Command Parameters">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+<!-- Side-by-Side Unified Code Diff Viewer -->
+<div class="flex flex-col gap-space-xs bg-surface-container-lowest/90 border border-surface-variant/40 rounded-lg p-space-sm shadow-inner"><div class="flex flex-wrap items-center justify-between gap-space-xs pb-space-xs border-b border-surface-variant/30"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[15px] text-tertiary">call_merge</span><span class="font-code-sm text-code-sm text-on-surface font-semibold">src/app/page.tsx</span><span class="bg-error-container/20 text-error font-label-caps text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-error animate-pulse"></span>1 Conflict • Auto-resolved 2 hunks</span></div><div class="flex items-center bg-surface-container-high/60 p-0.5 rounded"><button type="button" class="px-2 py-0.5 rounded bg-surface-container-highest text-primary font-code-sm text-[10px] font-semibold shadow-sm">3-Way Merge (Split)</button><button type="button" class="px-2 py-0.5 rounded text-on-surface-variant hover:text-on-surface font-code-sm text-[10px]">Unified Diff</button><button type="button" class="px-2 py-0.5 rounded text-on-surface-variant hover:text-on-surface font-code-sm text-[10px]">Interactive Resolver</button></div></div><div class="flex items-center justify-between bg-surface-container-high/40 px-space-xs py-1 rounded font-code-sm text-[11px]"><div class="flex items-center gap-1.5 text-tertiary font-semibold"><span class="material-symbols-outlined text-[14px]">warning</span><span class="">Conflict #1 at lines 12–14:</span></div><div class="flex items-center gap-1 font-code-sm text-[10px]"><button type="button" class="bg-surface-container hover:bg-surface-bright text-on-surface-variant hover:text-on-surface px-1.5 py-0.5 rounded border border-outline-variant/40 transition-colors">Accept HEAD</button><button type="button" class="bg-primary-container/20 text-primary hover:bg-primary-container/30 px-1.5 py-0.5 rounded border border-primary-container/40 font-semibold transition-colors">Accept AI (Grok-3)</button><button type="button" class="bg-secondary-container/25 text-secondary hover:bg-secondary-container/40 px-1.5 py-0.5 rounded border border-secondary/40 font-semibold transition-colors">Keep Both (Smart Merge)</button></div></div><div class="grid grid-cols-12 gap-1 rounded overflow-hidden font-code-sm text-[11px] leading-relaxed select-text"><div class="col-span-4 bg-surface-dim rounded p-space-xs flex flex-col gap-0.5 border border-surface-variant/30"><div class="flex items-center justify-between pb-1 border-b border-surface-variant/30 text-on-surface-variant font-label-caps text-[10px] uppercase font-semibold"><span class="">1. Local HEAD (Working Tree)</span><span class="text-error">Modified</span></div><div class="bg-surface-container-high/20 text-on-surface-variant/50 px-1 font-mono truncate"><span class="mr-2 select-none opacity-40">11</span>// Local context</div><div class="bg-error-container/20 text-error px-1 py-0.5 rounded font-mono truncate border-l-2 border-error"><span class="mr-2 select-none opacity-50">12</span>- export default function Home() {</div><div class="bg-error-container/20 text-error px-1 py-0.5 rounded font-mono truncate border-l-2 border-error"><span class="mr-2 select-none opacity-50">13</span>-   return &lt;main&gt;Hello World&lt;/main&gt;;</div><div class="bg-surface-container-high/20 text-on-surface-variant/50 px-1 font-mono truncate"><span class="mr-2 select-none opacity-40">14</span>  }</div></div><div class="col-span-4 bg-surface-dim rounded p-space-xs flex flex-col gap-0.5 border border-surface-variant/30"><div class="flex items-center justify-between pb-1 border-b border-surface-variant/30 text-primary font-label-caps text-[10px] uppercase font-semibold"><span class="">2. Grok-3 Patch (Incoming)</span><span class="text-secondary">Incoming</span></div><div class="bg-surface-container-high/20 text-on-surface-variant/50 px-1 font-mono truncate"><span class="mr-2 select-none opacity-40">11</span>// Local context</div><div class="bg-secondary-container/20 text-secondary px-1 py-0.5 rounded font-mono truncate border-l-2 border-secondary"><span class="mr-2 select-none opacity-50">12</span>+ export default function ClientDashboard() {</div><div class="bg-secondary-container/20 text-secondary px-1 py-0.5 rounded font-mono truncate border-l-2 border-secondary"><span class="mr-2 select-none opacity-50">13</span>+   return &lt;WorkspaceTunnelFeed active={true} /&gt;;</div><div class="bg-secondary-container/20 text-secondary px-1 py-0.5 rounded font-mono truncate border-l-2 border-secondary"><span class="mr-2 select-none opacity-40">14</span>+   /* Injected OpenPath client listener */</div></div><div class="col-span-4 bg-surface-dim rounded p-space-xs flex flex-col gap-0.5 border border-primary-container/30 bg-primary-container/5"><div class="flex items-center justify-between pb-1 border-b border-surface-variant/30 text-secondary font-label-caps text-[10px] uppercase font-semibold"><span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>3. Synthesized Resolution</span><span class="text-tertiary">Live Preview</span></div><div class="bg-surface-container-high/20 text-on-surface-variant/50 px-1 font-mono truncate"><span class="mr-2 select-none opacity-40">11</span>// Local context</div><div class="bg-secondary-container/20 text-secondary px-1 py-0.5 rounded font-mono truncate font-semibold"><span class="mr-2 select-none opacity-50">12</span>export default function ClientDashboard() {</div><div class="bg-secondary-container/20 text-secondary px-1 py-0.5 rounded font-mono truncate"><span class="mr-2 select-none opacity-50">13</span>  return &lt;WorkspaceTunnelFeed active={true} /&gt;;</div><div class="bg-surface-container-high/20 text-on-surface-variant/50 px-1 font-mono truncate"><span class="mr-2 select-none opacity-40">14</span>}</div></div></div><div class="flex flex-wrap items-center justify-between gap-space-xs pt-space-xs border-t border-surface-variant/30 font-code-sm text-[10px] text-on-surface-variant"><div class="flex items-center gap-space-sm"><span class="text-secondary flex items-center gap-1 font-semibold"><span class="material-symbols-outlined text-[13px]">verified</span>Resolution: 100% resolved</span><span class="text-on-surface-variant">•</span><span class="">Staging target: <span class="text-on-surface font-mono">Git Working Index</span></span></div><div class="flex items-center gap-1"><button type="button" class="text-on-surface-variant hover:text-on-surface px-1.5 py-0.5 rounded hover:bg-surface-container transition-colors">Compare with Git Base</button><button type="button" class="text-error hover:bg-error-container/20 px-1.5 py-0.5 rounded transition-colors">Discard Conflict</button></div></div></div>
+<!-- Approval Buttons Action Bar -->
+<div class="flex items-center justify-between pt-space-xs mt-space-xs">
+<div class="flex items-center gap-space-xs">
+<button class="bg-primary-container hover:bg-primary-container/90 active:scale-[0.98] text-on-primary-container px-space-md py-1.5 rounded font-body-sm text-body-sm font-semibold flex items-center gap-space-xs shadow transition-all" type="button">
+<span class="material-symbols-outlined text-[16px]">check_circle</span>
+<span class="">Approve &amp; Execute (Enter)</span>
+</button>
+<button class="bg-surface-container-high hover:bg-surface-bright text-on-surface px-space-sm py-1.5 rounded font-body-sm text-body-sm flex items-center gap-space-xs transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px] text-tertiary">playlist_add_check</span>
+<span class="">Approve + Whitelist</span>
+</button>
+</div>
+<button class="text-error hover:bg-error-container/20 px-space-sm py-1.5 rounded font-body-sm text-body-sm flex items-center gap-space-xs transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">cancel</span>
+<span class="">Reject (Esc)</span>
+</button>
+</div>
+</div>
+</div>
+<!-- BOTTOM HALF: Multi-Tab Live Terminal Stream & Background Daemons -->
+<div class="bg-surface-container rounded-lg p-space-md shadow-md flex flex-col gap-space-sm">
+<!-- Terminal Header Controls -->
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-sm">
+<div class="flex items-center bg-surface-container-lowest p-0.5 rounded">
+<button class="px-space-sm py-1 rounded bg-surface-container-high text-on-surface font-code-sm text-code-sm font-semibold shadow-sm">
+                Live Output (stdout/stderr)
+              </button>
+<button class="px-space-sm py-1 rounded text-on-surface-variant hover:text-on-surface font-code-sm text-code-sm flex items-center gap-1">
+<span class="">Background Daemons</span>
+<span class="bg-secondary-container/40 text-secondary px-1 rounded text-[10px]">2 Running</span>
+</button>
+<button class="px-space-sm py-1 rounded text-on-surface-variant hover:text-on-surface font-code-sm text-code-sm">
+                Audit Log Table
+              </button>
+</div>
+</div>
+<div class="flex items-center gap-space-xs">
+<!-- Shell Selection Dropdown -->
+<div class="flex items-center gap-1 bg-surface-container-lowest px-space-sm py-1 rounded font-code-sm text-code-sm text-on-surface cursor-pointer hover:bg-surface-container-high">
+<span class="material-symbols-outlined text-[14px] text-primary">terminal</span>
+<span class="">PowerShell 7</span>
+<span class="material-symbols-outlined text-[12px] text-on-surface-variant">expand_more</span>
+</div>
+<!-- CI Bypass Badge -->
+<span class="bg-secondary-container/25 text-secondary font-label-caps text-label-caps px-2 py-1 rounded uppercase tracking-wider flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+              CI=true Non-Interactive: ACTIVE
+            </span>
+</div>
+</div>
+<!-- Monospace Terminal Screen (#131210 bg) -->
+<div class="bg-surface-dim rounded-md p-space-md font-code-md text-code-md text-on-surface shadow-inner flex flex-col gap-space-xs font-mono h-56 overflow-y-auto">
+<div class="text-on-surface-variant text-[11px] flex items-center justify-between">
+<span class="">[SESSION INITIATED 14:02:11 UTC] Host Windows 11 PTY attached</span>
+<span class="text-secondary font-semibold">Tls 1.3 Strict</span>
+</div>
+<div class="text-on-surface-variant/80 text-[11px]">&gt; checking node env: v20.11.0 (LTS) • npm 10.2.4 • python 3.11.8</div>
+<div class="text-secondary flex items-center gap-2">
+<span class="">[EXEC]</span>
+<span class="text-on-surface">npm install @tanstack/react-query @supabase/supabase-js</span>
+</div>
+<div class="text-on-surface-variant text-[11px] pl-4">added 142 packages, and audited 143 packages in 3s</div>
+<div class="text-on-surface-variant text-[11px] pl-4">found 0 vulnerabilities</div>
+<!-- Progress bar visualization -->
+<div class="flex items-center gap-space-sm my-1">
+<span class="text-tertiary text-[11px]">Building artifacts:</span>
+<div class="flex-1 bg-surface-container-high h-1.5 rounded-full overflow-hidden">
+<div class="bg-tertiary h-full rounded-full" style="width: 82%;"></div>
+</div>
+<span class="font-code-sm text-[11px] text-on-surface-variant">82%</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="text-secondary font-bold">✓</span>
+<span class="text-on-surface">Next.js Webpack engine compiled client &amp; server routes successfully.</span>
+</div>
+<div class="flex items-center gap-2 text-secondary font-code-sm text-code-sm">
+<span class="bg-secondary-container/40 px-1.5 py-0.2 rounded font-bold uppercase tracking-wider text-[10px]">exit_code: 0</span>
+<span class="text-on-surface-variant">Process terminated with clean signal in 3418ms</span>
+</div>
+<div class="flex items-center gap-1 text-primary">
+<span class="animate-pulse">&gt;</span>
+<span class="text-on-surface-variant">idle waiting for incoming bridge command...</span>
+</div>
+</div>
+<!-- Pinned Mini Daemon Bar at Bottom -->
+<div class="bg-surface-container-lowest rounded p-space-xs flex flex-col gap-1">
+<div class="flex items-center justify-between text-[10px] font-label-caps uppercase text-on-surface-variant px-space-xs">
+<span class="">Persistent Background Threads</span>
+<span class="">2 Daemons Protected Under Jail</span>
+</div>
+<!-- Daemon 1 -->
+<div class="flex items-center justify-between bg-surface-container-low px-space-sm py-1 rounded text-on-surface font-code-sm text-[11px]">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span class="text-on-surface-variant font-mono">PID 14820</span>
+<span class="font-semibold text-primary truncate">npm run dev</span>
+<span class="text-on-surface-variant">(Port 3000)</span>
+<span class="text-secondary">CPU 2.1%</span>
+<span class="text-on-surface-variant">RAM 145MB</span>
+</div>
+<button class="bg-error-container/30 hover:bg-error-container text-error px-space-xs py-0.5 rounded text-[10px] font-semibold transition-colors">
+              Kill PID
+            </button>
+</div>
+<!-- Daemon 2 -->
+<div class="flex items-center justify-between bg-surface-container-low px-space-sm py-1 rounded text-on-surface font-code-sm text-[11px]">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span class="text-on-surface-variant font-mono">PID 15092</span>
+<span class="font-semibold text-tertiary truncate">python manage.py runserver</span>
+<span class="text-on-surface-variant">(Port 8000)</span>
+<span class="text-secondary">CPU 0.8%</span>
+<span class="text-on-surface-variant">RAM 68MB</span>
+</div>
+<button class="bg-error-container/30 hover:bg-error-container text-error px-space-xs py-0.5 rounded text-[10px] font-semibold transition-colors">
+              Kill PID
+            </button>
+</div>
+</div>
+</div>
+</main>
+<!-- RIGHT PANEL: Right Control Sidebar (col-span-3, ~340px equivalent on 1440) -->
+<aside class="col-span-12 xl:col-span-3 flex flex-col gap-gutter">
+<!-- Dual Public Tunnel Engine Card -->
+<div class="bg-surface-container rounded-lg p-space-md shadow-md flex flex-col gap-space-md">
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[16px] text-secondary">alt_route</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Dual Public Tunnels</h2>
+</div>
+<span class="bg-secondary-container/30 text-secondary font-label-caps text-label-caps px-1.5 py-0.5 rounded uppercase">Zero-Trust</span>
+</div>
+<!-- Tunnel 1: Cloudflare -->
+<div class="bg-surface-container-lowest p-space-sm rounded flex flex-col gap-space-xs shadow-inner">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-xs">
+<span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
+<span class="font-body-sm text-body-sm font-semibold text-on-surface">Cloudflare Tunnel</span>
+<span class="font-code-sm text-[10px] text-secondary">28ms</span>
+</div>
+<input checked="" class="accent-primary-container h-4 w-4 rounded cursor-pointer" type="checkbox">
+</div>
+<div class="font-code-sm text-[10px] text-on-surface-variant">cloudflared • HTTP Edge Relay</div>
+<div class="bg-surface-container-high px-space-xs py-1 rounded flex items-center justify-between gap-1">
+<span class="font-code-sm text-code-sm text-primary truncate select-all">https://openpath-bridge.trycloudflare.com</span>
+<button class="text-on-surface-variant hover:text-on-surface p-0.5" title="Copy Tunnel URL">
+<span class="material-symbols-outlined text-[14px]">content_copy</span>
+</button>
+</div>
+</div>
+<!-- Tunnel 2: Ngrok -->
+<div class="bg-surface-container-lowest p-space-sm rounded flex flex-col gap-space-xs shadow-inner">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-xs">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-body-sm text-body-sm font-semibold text-on-surface">Ngrok Tunnel</span>
+<span class="font-code-sm text-[10px] text-secondary">54ms</span>
+</div>
+<input checked="" class="accent-primary-container h-4 w-4 rounded cursor-pointer" type="checkbox">
+</div>
+<div class="font-code-sm text-[10px] text-on-surface-variant">ngrok http 8000 • STANDBY / ACTIVE</div>
+<div class="bg-surface-container-high px-space-xs py-1 rounded flex items-center justify-between gap-1">
+<span class="font-code-sm text-code-sm text-on-surface truncate select-all">https://8f92-103-12.ngrok-free.app</span>
+<button class="text-on-surface-variant hover:text-on-surface p-0.5" title="Copy Tunnel URL">
+<span class="material-symbols-outlined text-[14px]">content_copy</span>
+</button>
+</div>
+</div>
+<!-- Redundancy Toggle Switch -->
+<div class="bg-surface-container-high/60 p-space-xs rounded flex items-center justify-between">
+<div class="flex flex-col">
+<span class="font-body-sm text-body-sm text-on-surface font-medium leading-none">Run Simultaneous</span>
+<span class="font-code-sm text-[10px] text-on-surface-variant mt-0.5">Automated Edge Failover</span>
+</div>
+<input checked="" class="accent-primary-container h-4 w-4 rounded cursor-pointer" type="checkbox">
+</div>
+</div>
+<!-- connection.md AI Onboarding Generator Card -->
+<div class="bg-surface-container rounded-lg p-space-md shadow-md flex flex-col gap-space-sm">
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[16px] text-primary">integration_instructions</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">connection.md Setup</h2>
+</div>
+<span class="font-label-caps text-label-caps text-on-surface-variant uppercase">v2 Format</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-tight">
+          Drop this specification into Claude, Grok, or Cursor to instruct the model how to operate this bridge safely.
+        </p>
+<!-- Live Markdown Snippet Preview -->
+<div class="bg-surface-container-lowest rounded p-space-sm font-code-sm text-[11px] text-on-surface flex flex-col gap-1 shadow-inner h-44 overflow-y-auto font-mono select-text">
+<span class="text-tertiary"># OpenPath Host Configuration</span>
+<span class="text-on-surface-variant">---</span>
+<span class="">bridge_url: <span class="text-primary font-semibold">https://openpath-bridge.trycloudflare.com</span></span>
+<span class="">auth_type: <span class="text-secondary font-semibold">Bearer</span></span>
+<span class="">token: <span class="text-on-surface bg-surface-container-high px-1 rounded">op_live_9f8a427bb019e0</span></span>
+<span class="">workspace_jail: <span class="text-secondary">ENABLED</span></span>
+<span class="">allowed_ports: <span class="text-on-surface">[3000, 8000, 8088]</span></span>
+<span class="text-on-surface-variant">---</span>
+<span class="text-tertiary">## Operational Guidelines</span>
+<span class="text-on-surface-variant">1. Submit all destructive commands via JSON-RPC.</span>
+<span class="text-on-surface-variant">2. CI=true will prevent stdin hanging.</span>
+</div>
+<!-- Action Buttons -->
+<div class="flex flex-col gap-space-xs pt-space-xs">
+<button class="w-full bg-primary-container hover:bg-primary-container/90 active:scale-[0.98] text-on-primary-container py-space-sm rounded font-body-sm text-body-sm font-semibold flex items-center justify-center gap-space-xs shadow transition-all" type="button">
+<span class="material-symbols-outlined text-[16px]">assignment_turned_in</span>
+<span class="">Copy Full connection.md for AI</span>
+</button>
+<div class="grid grid-cols-2 gap-space-xs">
+<button class="bg-surface-container-high hover:bg-surface-bright text-on-surface py-1 rounded font-code-sm text-code-sm flex items-center justify-center gap-1 transition-colors" type="button">
+<span class="material-symbols-outlined text-[14px]">download</span>
+<span class="">Download</span>
+</button>
+<button class="bg-surface-container-high hover:bg-surface-bright text-on-surface py-1 rounded font-code-sm text-code-sm flex items-center justify-center gap-1 transition-colors" type="button">
+<span class="material-symbols-outlined text-[14px] text-tertiary">key</span>
+<span class="">Rotate Secret</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Quick Metrics Card -->
+<div class="bg-surface-container-lowest p-space-sm rounded-lg flex items-center justify-between text-on-surface-variant font-code-sm text-[11px] shadow-sm">
+<span class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="">Sync Engine: Inotify Active</span>
+</span>
+<span class="text-on-surface font-mono">0 Err / 142 Req</span>
+</div>
+</aside>
+</div>
+</div>
+<script>
+  // Simple micro-interactions for workspace ergonomics
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      alert('Approved terminal execution & dispatched to PTY thread.');
+    } else if (e.key === 'Escape') {
+      console.log('Action queue item dismiss requested.');
+    }
+  });
+</script></main></div>
+
+</body></html>
