@@ -72,7 +72,7 @@ def main():
     port = free_port()
     env = dict(os.environ, OPENPATH_DATA_DIR=data_dir)
     srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server.py"), "--port", str(port), "--workspace", ws],
-                           env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                           env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{port}"
     try:
         for _ in range(60):
@@ -88,7 +88,7 @@ def main():
         print("\n[1] Handshake & auth")
         hs = op.handshake()
         check("handshake returns workspace + mode", hs["workspace"]["path"] == os.path.realpath(ws)
-              and hs["mode"] == "SMART_HYBRID", hs)
+              and hs["mode"] == "FULL_AUTO", hs)
         try:
             OpenPathClient(base_url=base, token="op_live_wrong", verbose=False).handshake()
             check("wrong token rejected", False, "no error")
@@ -157,6 +157,7 @@ def main():
         print("\n[3] Terminal + Safety Shield")
         r = op.run_command("echo hello-openpath")
         check("whitelisted echo auto-runs", r["exit_code"] == 0 and "hello-openpath" in r["stdout"], r)
+        ui.req("POST", "/api/config/update", {"mode": "SMART_HYBRID"})
         pend = op.run_command("python3 --version && echo chained", wait=False)
         check("SMART_HYBRID queues non-whitelisted/chained cmd", pend.get("status") == "PENDING", pend)
         ui.req("POST", f"/api/tasks/{pend['task_id']}/reject", {"reason": "test"})
@@ -174,12 +175,20 @@ def main():
 
         print("\n[4] FULL_AUTO mode, CI env, timeout, background daemon")
         ui.req("POST", "/api/config/update", {"mode": "FULL_AUTO"})
-        r = op.run_command('echo "CI=$CI NO_COLOR=$NO_COLOR"')
+        # Print the environment the runner injected. A bare $CI is empty in PowerShell,
+        # and $env: is refused by the path guard, so ask Python. `py` is the Windows
+        # launcher; python3 on this machine is the Microsoft Store alias and exits immediately.
+        if os.name == "nt":
+            env_cmd = 'py -3 -c "import os; print(\'CI=\'+os.environ.get(\'CI\',\'\')+\' NO_COLOR=\'+os.environ.get(\'NO_COLOR\',\'\'))"'
+            tick = "py -3 -u -c \"import time; i=0\nwhile i<100:\n print('tick', i, flush=True); time.sleep(0.2); i+=1\""
+        else:
+            env_cmd = 'echo "CI=$CI NO_COLOR=$NO_COLOR"'
+            tick = 'python3 -u -c "import time\nfor i in range(100): print(\'tick\', i, flush=True); time.sleep(0.2)"'
+        r = op.run_command(env_cmd)
         check("CI=true & NO_COLOR=1 injected", "CI=true NO_COLOR=1" in r["stdout"], r["stdout"])
         r = op.run_command("sleep 5", timeout=1)
         check("timeout kills command", r["timed_out"] is True, r)
-        r = op.run_command("python3 -u -c \"import time\nfor i in range(100): print('tick', i, flush=True); time.sleep(0.2)\"",
-                           background=True)
+        r = op.run_command(tick, background=True)
         pid = r["pid"]
         time.sleep(1.2)
         check("background daemon listed", any(p["pid"] == pid and p["alive"] for p in op.processes()))

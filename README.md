@@ -93,7 +93,19 @@ pip install -r requirements.txt
 python server.py --open
 ```
 
-On first start OpenPath creates `openpath_config.json` (settings and Bearer token) and `openpath_audit.db` next to `server.py`. The default workspace is `~/OpenPath_Workspace`; change it from the workspace pill in the top bar.
+On first start OpenPath creates `openpath_config.json` (settings and Bearer token) and `openpath_audit.db` next to `server.py`. The default workspace is `~/OpenPath_Workspace`. A new install starts in **Full Autonomous**. A saved older mode is left as it is until you click Start.
+
+### Home
+
+The dashboard opens on Home. The folder line is already filled in. **Start** switches that project to Full Autonomous, starts a Cloudflare quick tunnel when `cloudflared` is installed, and copies one connection block: the public link and the token together. Paste that block into ChatGPT, Grok, Claude or Cursor. The step list under the button is the live feed (time, agent, action, result). **Stop** runs Master Stop & Crush. **Advanced** opens the existing Dashboard, Activity, Connection Studio and Settings. The first visit shows a short pointer on Start, then on the copied connection; it is stored in the browser and does not show again.
+
+### Agent lanes
+
+**Agent** is a project: a name, a folder, one `goal.md`, and from 1 to 100 agents. You type the goal, or click **Let the AI write it**. With a provider key, OpenPath drafts it. Without a key, that request is included in the connection block so the connected AI writes `goal.md` once. After the goal is set, agent writes to `goal.md` are refused. The dashboard is how you change it.
+
+Add agents into the same project folder, or one folder each. Each agent has its own token and its own folder jail. A client cannot switch folders by sending a different name header. Agents share one message board (`say` / `inbox`). Home lists every project.
+
+**Run on this PC** uses an OpenAI-compatible endpoint: OpenAI (`https://api.openai.com/v1`), Grok (`https://api.x.ai/v1`), or a base URL you type. The key stays in `openpath_config.json` on this machine, is masked in the UI, and is never copied into the connection block or `goal.md`. Four agents run at once by default; the rest wait. Each agent stops after its step budget (20 by default).
 
 > **Install the tunnel binaries**
 > * Cloudflare (no account): `winget install --id Cloudflare.cloudflared` · `brew install cloudflared` · Linux: the **Run installer** button downloads it to `~/.local/bin` without sudo.
@@ -263,6 +275,9 @@ from openpath_client import OpenPathClient, OpenPathError
 
 op = OpenPathClient(agent="Claude")              # or OpenPathClient(base_url=..., token=..., fallback_url=...)
 op.handshake()                                   # OS, shell, workspace summary, mode, permissions, URLs
+op.goal()                                        # the project's goal.md (agents cannot rewrite it)
+op.say("I wrote note.txt", to="Agent 2")         # shared message board
+op.inbox()                                       # messages from the other agents
 op.run_command("npm test", cwd=".", timeout=300) # -> {"stdout","stderr","exit_code","duration_ms",...}
 op.run("git status")                             # same, but prints output
 srv = op.run_command("npm run dev", background=True)   # -> {"pid": ...}
@@ -298,7 +313,13 @@ Auth: **B** = `Authorization: Bearer <token>` (remote AI) · **UI** = local dash
 | --- | --- | :---: | --- |
 | GET | `/` | – | Dashboard (local) / "gateway online" page (remote) |
 | GET | `/api/ping` | – | Health check `{"ok":true,"service":"openpath"}` |
-| GET | `/api/handshake` | B | OS, shell, workspace tree summary, tools, mode, permissions, whitelist, tunnel URLs (+ session snapshot) |
+| GET | `/api/handshake` | B | OS, shell, workspace tree summary, tools, mode, permissions, whitelist, tunnel URLs, and the agent lane (goal, teammates) |
+| GET | `/api/team/goal` | B | The project's `goal.md` text |
+| POST | `/api/team/say` | B | `{"to":"all","body":"..."}` posts on the shared board |
+| GET | `/api/team/inbox?since=` | B | Messages on the shared board since a timestamp |
+| POST | `/api/home/start` | UI | Create the project, set Full Autonomous, optionally start Cloudflare, return one connection block |
+| GET | `/api/projects` | UI | Every project, its agents, the step feed and the message board |
+| POST | `/api/projects/{id}/start` · `/stop` | UI | Run or stop the local OpenAI-compatible agents for that project |
 | POST | `/api/exec` | B | `{"cmd","cwd",".","background",false,"timeout",120,"shell":null,"wait":true}` → `DONE` result, `PENDING` (202) or `RUNNING` task (202) |
 | POST | `/api/crud` | B | `{"op":"read|write|patch|delete|list|tree|batch|mkdir|stat", ...}` (see below) |
 | GET | `/api/tasks/{task_id}` | B/UI | Poll a queued / async task |
@@ -440,8 +461,10 @@ OpenPath/
 ├── examples/
 │   └── example_agent.py    # A full AI-style session with the SDK
 ├── tests/
-│   ├── test_smoke.py       # 55 end-to-end checks against a throw-away server
+│   ├── test_smoke.py       # end-to-end checks against a throw-away server
+│   ├── test_agents.py      # two agent jails, shared goal, message board, fake local model
 │   └── test_tunnels_fake.py# Tunnel manager with fake cloudflared/ngrok binaries (10 checks)
+├── website/                # Marketing site source (openpath.biz.id is still deployed from the separate opwebui project)
 ├── design/1.html … 5.html  # The original UI design files that were unified
 ├── docs/
 │   ├── SPEC.md             # The original build specification
@@ -460,8 +483,9 @@ OpenPath/
 pip install -r requirements.txt
 python tests/test_smoke.py          # path jail, CRUD, modes, approvals + edits, whitelist, blacklist,
                                     # daemons, timeouts, git snapshot/rollback, connection.md, SDK failover,
-                                    # audit, token rotation, crush (<100 ms) & rearm      → 55 passed
-python tests/test_tunnels_fake.py   # URL capture, primary/fallback, injection, auto-reconnect, crush severing → 10 passed
+                                    # audit, token rotation, crush (<100 ms) & rearm
+python tests/test_agents.py         # per-agent jails, shared goal.md, message board, fake local runner
+python tests/test_tunnels_fake.py   # URL capture, primary/fallback, injection, auto-reconnect, crush severing
 ```
 
 Both tests start their own server on a free port with temporary data and workspace folders, so your real config is never touched.

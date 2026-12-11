@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextvars
 import csv
 import difflib
 import fnmatch
@@ -70,6 +71,7 @@ try:
     from fastapi import Body, Depends, FastAPI, Request  # type: ignore
     from fastapi.exceptions import RequestValidationError  # type: ignore
     from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response  # type: ignore
+    from starlette.concurrency import run_in_threadpool  # type: ignore
     from pydantic import BaseModel  # type: ignore
 except ImportError:  # pragma: no cover
     _MISSING.append("fastapi uvicorn pydantic")
@@ -89,10 +91,11 @@ except Exception:
 # =============================================================================
 # Constants & paths
 # =============================================================================
-VERSION = "1.0.0"
+VERSION = "1.2.0"
 APP_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("OPENPATH_DATA_DIR") or APP_DIR).resolve()
 CONFIG_PATH = DATA_DIR / "openpath_config.json"
+PROJECTS_PATH = DATA_DIR / "openpath_projects.json"
 AUDIT_DB_PATH = DATA_DIR / "openpath_audit.db"
 INDEX_PATH = APP_DIR / "index.html"
 SDK_PATH = APP_DIR / "openpath_client.py"
@@ -124,6 +127,8 @@ RUNTIME: Dict[str, Any] = {
     "auth_failures": {},
 }
 RUNTIME_LOCK = threading.RLock()
+# Set for the current request/thread when a lane token is in use. Empty means the global workspace.
+LANE: contextvars.ContextVar = contextvars.ContextVar("openpath_lane", default=None)
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]")
 
@@ -374,7 +379,7 @@ def default_config() -> Dict[str, Any]:
     return {
         "workspace": str(Path.home() / "OpenPath_Workspace"),
         "workspace_locked": False,
-        "mode": "SMART_HYBRID",
+        "mode": "FULL_AUTO",
         "preset": "custom",
         "permissions": {
             "allow_read": True, "allow_write": True, "allow_patch": True,
@@ -410,6 +415,13 @@ def default_config() -> Dict[str, Any]:
             "run_simultaneous": True,
             "auto_reconnect": True,
             "autostart": "none",
+        },
+        "provider": {
+            "base_url": "https://api.openai.com/v1",
+            "model": "gpt-4o-mini",
+            "api_key": "",
+            "concurrency": 4,
+            "step_budget": 20,
         },
         "token": "",
         "token_created": 0,
@@ -473,6 +485,9 @@ def public_config() -> Dict[str, Any]:
     t["ngrok_authtoken"] = mask_secret(t.get("ngrok_authtoken", ""))
     t["has_cf_tunnel_token"] = bool(t.get("cf_tunnel_token"))
     t["cf_tunnel_token"] = mask_secret(t.get("cf_tunnel_token", ""))
+    prov = c.setdefault("provider", {})
+    prov["has_api_key"] = bool(prov.get("api_key"))
+    prov["api_key"] = mask_secret(prov.get("api_key", ""))
     c.pop("token", None)
     return c
 
@@ -504,8 +519,16 @@ def within(root: str, target: str) -> bool:
         return False
 
 
-def ws_root() -> str:
+def global_root() -> str:
+    """The operator's selected workspace, ignoring any agent lane."""
     return os.path.realpath(os.path.expandvars(os.path.expanduser(CONFIG.get("workspace") or "")))
+
+
+def ws_root() -> str:
+    lane = LANE.get()
+    if lane and lane.get("root"):
+        return os.path.realpath(lane["root"])
+    return global_root()
 
 
 def validate_workspace(path_str: str) -> Dict[str, Any]:
@@ -561,9 +584,9 @@ def validate_workspace(path_str: str) -> Dict[str, Any]:
 
 
 def _internal_files() -> set:
-    files = {CONFIG_PATH, AUDIT_DB_PATH, INDEX_PATH, SDK_PATH, APP_DIR / "server.py",
+    files = {CONFIG_PATH, PROJECTS_PATH, AUDIT_DB_PATH, INDEX_PATH, SDK_PATH, APP_DIR / "server.py",
              Path(str(AUDIT_DB_PATH) + "-wal"), Path(str(AUDIT_DB_PATH) + "-shm"),
-             CONFIG_PATH.with_suffix(".json.tmp")}
+             CONFIG_PATH.with_suffix(".json.tmp"), PROJECTS_PATH.with_suffix(".json.tmp")}
     return {os.path.normcase(os.path.realpath(str(f))) for f in files}
 
 
@@ -1979,6 +2002,8 @@ def process_crud(p: dict, who: dict, force: bool = False, decision: Optional[str
             raise OPError(f"'{op}' is disabled: permission '{perm}' is OFF in OpenPath settings.", 403, "permission")
         if op in MUTATING_OPS and CONFIG.get("workspace_locked"):
             raise OPError("The workspace is locked (read-only). The operator must unlock it.", 423, "locked")
+        if op in MUTATING_OPS:
+            refuse_goal_edit(p, who)
         if op in READ_OPS:
             result = READ_HANDLERS[op](p)
             audit(op.upper(), target, "OK", decision=dec, duration_ms=(time.time() - t0) * 1000,
@@ -2001,6 +2026,8 @@ def process_crud(p: dict, who: dict, force: bool = False, decision: Optional[str
         maybe_auto_snapshot(who, op)
         result = apply_crud(prep)
         git_invalidate()
+        _capture_goal(prep, who)
+        _note_action(who, prep.get("summary") or op)
         audit(op.upper(), target, "OK", decision=dec, duration_ms=(time.time() - t0) * 1000,
               origin=origin_label(who), remote_addr=who.get("ip", ""),
               detail={"diff": truncate(prep["diff"], 200_000)[0], "stats": prep["stats"], "result": result})
@@ -2010,6 +2037,7 @@ def process_crud(p: dict, who: dict, force: bool = False, decision: Optional[str
         if st == "BLOCKED":
             with RUNTIME_LOCK:
                 RUNTIME["blocked"] += 1
+        _note_action(who, f"Blocked: {e.message}")
         audit(op.upper() if op else "CRUD", target, st, decision=dec, duration_ms=(time.time() - t0) * 1000,
               origin=origin_label(who), remote_addr=who.get("ip", ""),
               detail={"error": e.message, "code": e.code, **{k: str(v) for k, v in e.extra.items()}})
@@ -2063,6 +2091,7 @@ def process_exec(p: dict, who: dict, force: bool = False, decision: Optional[str
             maybe_auto_snapshot(who, "command")
         if background:
             res = start_background(cmd, cwd_abs, cwd_rel, shell, who)
+            _note_action(who, f"Started `{cmd[:180]}` in the background (pid {res.get('pid')})")
             audit("EXEC", cmd, "STARTED", decision=dec, duration_ms=(time.time() - t0) * 1000,
                   origin=origin_label(who), remote_addr=who.get("ip", ""),
                   detail={"cwd": cwd_rel, "background": True, "pid": res["pid"], "shell": res["shell"]})
@@ -2075,6 +2104,7 @@ def process_exec(p: dict, who: dict, force: bool = False, decision: Optional[str
                     "message": f"Running asynchronously. Poll GET /api/tasks/{t['id']}."}
         res = run_sync(cmd, cwd_abs, cwd_rel, timeout, shell, who)
         status = "TIMEOUT" if res["timed_out"] else ("OK" if res["exit_code"] == 0 else "FAILED")
+        _note_action(who, f"Ran `{cmd[:180]}` — exit {res['exit_code']}")
         audit("EXEC", cmd, status, decision=dec, duration_ms=res["duration_ms"], exit_code=res["exit_code"],
               origin=origin_label(who), remote_addr=who.get("ip", ""),
               detail={"cwd": cwd_rel, "shell": res["shell"], "pid": res["pid"],
@@ -2087,6 +2117,7 @@ def process_exec(p: dict, who: dict, force: bool = False, decision: Optional[str
             with RUNTIME_LOCK:
                 RUNTIME["blocked"] += 1
             log(f"⛔ BLOCKED: {cmd[:200]} — {e.message}", "stderr", origin_label(who))
+        _note_action(who, f"Blocked: {e.message}")
         audit("EXEC", cmd or "(empty)", st, decision=dec, duration_ms=(time.time() - t0) * 1000,
               origin=origin_label(who), remote_addr=who.get("ip", ""),
               detail={"error": e.message, "code": e.code, "cwd": p.get("cwd"),
@@ -2147,12 +2178,30 @@ def binary_version(path: Optional[str]) -> str:
         return ""
     if path in _VERSION_CACHE:
         return _VERSION_CACHE[path]
+    proc = None
     try:
         kw: Dict[str, Any] = {"creationflags": 0x08000000} if IS_WIN else {}
-        cp = subprocess.run([path, "--version"], capture_output=True, timeout=8, stdin=subprocess.DEVNULL, **kw)
-        v = decode_bytes(cp.stdout or cp.stderr or b"").strip().splitlines()
+        proc = subprocess.Popen([path, "--version"], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
+        try:
+            out, _ = proc.communicate(timeout=8)
+        except subprocess.TimeoutExpired:
+            # On Windows, killing a .bat leaves the child holding the pipe, and
+            # communicate() with no timeout then waits forever. Kill the tree.
+            kill_tree(proc.pid, wait=False)
+            try:
+                proc.kill()
+            except OSError:
+                pass
+            try:
+                proc.wait(timeout=2)
+            except Exception:
+                pass
+            _VERSION_CACHE[path] = ""
+            return ""
+        v = decode_bytes(out or b"").strip().splitlines()
         _VERSION_CACHE[path] = v[0][:120] if v else ""
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError:
         _VERSION_CACHE[path] = ""
     return _VERSION_CACHE[path]
 
@@ -2554,6 +2603,7 @@ def rotate_token(origin: dict, reason: str = "manual") -> str:
 # MASTER STOP & CRUSH
 # =============================================================================
 def crush(origin: dict) -> Dict[str, Any]:
+    stop_runners()
     t_all = time.perf_counter()
     stages: List[Dict[str, Any]] = []
     # 1. Kill every managed process tree (background daemons + running foreground commands)
@@ -2792,8 +2842,10 @@ def build_connection_md() -> str:
 
 You can **run terminal commands and create/read/edit files inside ONE folder on the operator's computer**
 through an authenticated HTTPS gateway called OpenPath. Use the zero-dependency Python client in section 5
-(copy it into your code sandbox and run it). Always call `handshake()` first. Every action is logged and the
-operator can stop everything instantly, so work transparently and explain what you are doing.
+(copy it into your code sandbox and run it). Always call `handshake()` first. If this connection belongs to
+an Agent project, `goal()` is the operator's goal.md (do not rewrite it), `say("...")` posts to the shared
+board, and `inbox()` reads the other agents. Every action is logged and the operator can stop everything
+instantly, so work transparently and explain what you are doing.
 
 ## 1. Endpoints & Authentication
 
@@ -2977,6 +3029,7 @@ def init_once() -> None:
         except OSError as e:
             log(f"Workspace folder {root} could not be created: {e}", "stderr")
     save_config()
+    _load_projects()
     AUDIT = AuditLog(AUDIT_DB_PATH)
     psutil.cpu_percent(None)
     detect_shells(force=True)
@@ -3058,6 +3111,722 @@ async def _security_headers(request: Request, call_next):  # type: ignore[no-unt
     return resp
 
 
+# =============================================================================
+# Projects, agent lanes, goal.md and the message board
+# =============================================================================
+PROJECT_LOCK = threading.RLock()
+PROJECTS: Dict[str, Any] = {"active_id": "", "projects": []}
+RUN_LOCK = threading.Lock()
+RUN_STOP: Dict[str, threading.Event] = {}
+RUN_ALIVE: Dict[str, int] = {}
+RUN_CV = threading.Condition()
+
+_PROVIDER_PRESETS = {
+    "openai": {"base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini"},
+    "grok": {"base_url": "https://api.x.ai/v1", "model": "grok-2-latest"},
+}
+
+
+def _pid() -> str:
+    return "prj_" + secrets.token_hex(4)
+
+
+def _aid() -> str:
+    return "agt_" + secrets.token_hex(4)
+
+
+def _load_projects() -> None:
+    global PROJECTS
+    data = {"active_id": "", "projects": []}
+    if PROJECTS_PATH.exists():
+        try:
+            raw = json.loads(PROJECTS_PATH.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                data["active_id"] = str(raw.get("active_id") or "")
+                data["projects"] = [p for p in raw.get("projects", []) if isinstance(p, dict)]
+        except (ValueError, OSError) as e:
+            log(f"Could not read projects file: {e}", "stderr")
+    with PROJECT_LOCK:
+        PROJECTS = data
+
+
+def _save_projects() -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = PROJECTS_PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(PROJECTS, indent=2), encoding="utf-8")
+    os.replace(tmp, PROJECTS_PATH)
+    if not IS_WIN:
+        try:
+            os.chmod(PROJECTS_PATH, 0o600)
+        except OSError:
+            pass
+
+
+def _projects() -> List[dict]:
+    return PROJECTS.setdefault("projects", [])
+
+
+def project_by_id(pid: str) -> Optional[dict]:
+    for p in _projects():
+        if p.get("id") == pid:
+            return p
+    return None
+
+
+def active_project() -> Optional[dict]:
+    return project_by_id(PROJECTS.get("active_id") or "") or ( _projects()[-1] if _projects() else None)
+
+
+def project_for_who(who: dict) -> Optional[dict]:
+    if who.get("project_id"):
+        return project_by_id(who["project_id"])
+    return active_project()
+
+
+def _agent_in(project: dict, aid: str) -> Optional[dict]:
+    for a in project.get("agents") or []:
+        if a.get("id") == aid:
+            return a
+    return None
+
+
+def lookup_lane(token: str) -> Optional[Tuple[dict, dict]]:
+    if not token:
+        return None
+    with PROJECT_LOCK:
+        for p in _projects():
+            for a in p.get("agents") or []:
+                if a.get("token") and secure_eq(token, a["token"]):
+                    return p, a
+    return None
+
+
+def _note_action(who: dict, text: str) -> None:
+    try:
+        if who.get("role") == "ui":
+            return
+        with PROJECT_LOCK:
+            proj = project_for_who(who)
+            if not proj:
+                return
+            add_step(proj, who.get("agent") or "Agent", text)
+            if who.get("agent_id"):
+                ag = _agent_in(proj, who["agent_id"])
+                if ag:
+                    ag["last_step"] = text[:300]
+                    ag["last_seen"] = time.time()
+            _save_projects()
+    except Exception:
+        pass
+
+
+def add_step(project: dict, agent: str, text: str) -> None:
+    steps = project.setdefault("steps", [])
+    steps.append({"ts": time.time(), "agent": agent[:64], "text": text[:500]})
+    if len(steps) > 300:
+        del steps[:-300]
+
+
+def _goal_rels(p: dict) -> List[str]:
+    op = (p.get("op") or "").lower()
+    raws: List[str] = []
+    if op in ("write", "patch", "delete", "mkdir"):
+        raws = [str(p.get("path") or "")]
+    elif op == "batch":
+        files = p.get("files")
+        if isinstance(files, dict):
+            raws = [str(k) for k in files]
+        elif isinstance(files, list):
+            raws = [str((f or {}).get("path") or "") for f in files]
+    rels = []
+    for raw in raws:
+        try:
+            _abs, rel = resolve_in_jail(raw)
+        except OPError:
+            continue
+        if rel == "goal.md":
+            rels.append(rel)
+    return rels
+
+
+def refuse_goal_edit(p: dict, who: dict) -> None:
+    """Agents may create goal.md only while the operator's goal is still empty."""
+    if who.get("role") != "ai":
+        return
+    rels = _goal_rels(p)
+    if not rels:
+        return
+    proj = project_for_who(who)
+    empty = not (proj and (proj.get("goal") or "").strip())
+    if empty and (p.get("op") or "").lower() == "write" and rels == ["goal.md"]:
+        return
+    raise OPError("goal.md belongs to the operator. Read it with goal(). Do not change it.", 403, "protected")
+
+
+def _write_goal_file(root: str, text: str) -> None:
+    if not root or not os.path.isdir(root):
+        return
+    dest = os.path.join(root, "goal.md")
+    tmp = dest + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    os.replace(tmp, dest)
+
+
+def _fanout_goal(project: dict) -> None:
+    text = project.get("goal") or ""
+    roots = []
+    if project.get("root"):
+        roots.append(project["root"])
+    for a in project.get("agents") or []:
+        if a.get("root"):
+            roots.append(a["root"])
+    seen = set()
+    for root in roots:
+        key = os.path.normcase(os.path.realpath(root))
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            _write_goal_file(root, text)
+        except OSError as e:
+            log(f"Could not write goal.md in {root}: {e}", "stderr")
+
+
+def _capture_goal(prep: dict, who: dict) -> None:
+    if who.get("role") != "ai":
+        return
+    items = prep.get("items") or []
+    if len(items) != 1 or items[0].get("rel") != "goal.md":
+        return
+    with PROJECT_LOCK:
+        proj = project_for_who(who)
+        if not proj or (proj.get("goal") or "").strip():
+            return
+        raw = items[0].get("new") or b""
+        text = raw.decode("utf-8", "replace") if isinstance(raw, (bytes, bytearray)) else str(raw)
+        proj["goal"] = text[:20000]
+        add_step(proj, who.get("agent") or "Agent", "Wrote the first goal.md")
+        _fanout_goal(proj)
+        _save_projects()
+
+
+def _public_agent(a: dict, tokens: bool) -> dict:
+    out = {"id": a.get("id"), "name": a.get("name"), "root": a.get("root"),
+           "status": a.get("status") or "idle", "last_step": a.get("last_step") or "",
+           "last_seen": a.get("last_seen") or 0}
+    if tokens:
+        out["token"] = a.get("token") or ""
+    return out
+
+
+def projects_public(tokens: bool = True) -> List[dict]:
+    with PROJECT_LOCK:
+        active = PROJECTS.get("active_id")
+        out = []
+        for p in _projects():
+            out.append({
+                "id": p.get("id"), "name": p.get("name"), "root": p.get("root"),
+                "goal": p.get("goal") or "", "active": p.get("id") == active,
+                "created": p.get("created") or 0,
+                "agents": [_public_agent(a, tokens) for a in p.get("agents") or []],
+                "steps": list(p.get("steps") or [])[-80:],
+                "messages": list(p.get("messages") or [])[-80:],
+            })
+        return out
+
+
+def _ensure_dir(info: dict) -> str:
+    if not info["ok"]:
+        if info.get("can_create"):
+            os.makedirs(info["path"], exist_ok=True)
+            info = validate_workspace(info["path"])
+        if not info["ok"]:
+            raise OPError(info.get("error") or "Invalid folder.", 400, "bad_workspace")
+    return info["path"]
+
+
+def _new_agent(project: dict, root: str, name: str) -> dict:
+    ag = {"id": _aid(), "name": name[:64], "root": root, "token": new_token(),
+          "status": "idle", "last_step": "", "last_seen": 0, "created": time.time()}
+    project.setdefault("agents", []).append(ag)
+    return ag
+
+
+def ensure_agents(project: dict, count: int, separate: bool, folders: Optional[List[str]] = None) -> None:
+    count = int(clamp(count, 1, 100, 1))
+    folders = folders or []
+    project.setdefault("agents", [])
+    while len(project["agents"]) < count:
+        i = len(project["agents"]) + 1
+        if i - 1 < len(folders) and str(folders[i - 1]).strip():
+            root = _ensure_dir(validate_workspace(str(folders[i - 1])))
+        elif separate:
+            root = os.path.join(project["root"], "agents", f"agent-{i}")
+            os.makedirs(root, exist_ok=True)
+            root = os.path.realpath(root)
+        else:
+            root = project["root"]
+        _new_agent(project, root, f"Agent {i}")
+    if not project.get("agents"):
+        _new_agent(project, project["root"], "Agent 1")
+
+
+def upsert_project(name: str, root: str, goal: Optional[str], count: int, separate: bool,
+                   folders: Optional[List[str]] = None) -> dict:
+    root = os.path.realpath(root)
+    with PROJECT_LOCK:
+        found = None
+        for p in _projects():
+            if os.path.normcase(os.path.realpath(p.get("root") or "")) == os.path.normcase(root):
+                found = p
+                break
+        if not found:
+            found = {"id": _pid(), "name": (name or os.path.basename(root) or "Project")[:80],
+                     "root": root, "goal": "", "created": time.time(), "agents": [],
+                     "messages": [], "steps": []}
+            _projects().append(found)
+        elif name:
+            found["name"] = name[:80]
+        if goal is not None and str(goal).strip():
+            found["goal"] = str(goal)[:20000]
+        ensure_agents(found, count, separate, folders)
+        PROJECTS["active_id"] = found["id"]
+        add_step(found, "OpenPath", f"Project ready in {root}")
+        _fanout_goal(found)
+        _save_projects()
+        return found
+
+
+def set_project_goal(pid: str, text: str, source: str = "operator") -> dict:
+    with PROJECT_LOCK:
+        proj = project_by_id(pid)
+        if not proj:
+            raise OPError("Project not found.", 404, "not_found")
+        proj["goal"] = (text or "")[:20000]
+        add_step(proj, source, "Updated goal.md")
+        _fanout_goal(proj)
+        _save_projects()
+        return proj
+
+
+def post_message(project: dict, sender: str, to: str, body: str) -> dict:
+    body = (body or "").strip()
+    if not body:
+        raise OPError("Message is empty.", 400, "bad_request")
+    if len(body) > 4000:
+        raise OPError("Message is too long (max 4000 characters).", 400, "bad_request")
+    msg = {"id": "msg_" + secrets.token_hex(4), "ts": time.time(), "from": sender[:64],
+           "to": (to or "all")[:64], "body": body}
+    with PROJECT_LOCK:
+        project.setdefault("messages", []).append(msg)
+        if len(project["messages"]) > 200:
+            del project["messages"][:-200]
+        add_step(project, sender, f"Said to {msg['to']}: {body[:160]}")
+        _save_projects()
+    return msg
+
+
+def connection_block(project: Optional[dict] = None) -> str:
+    u = tunnel_urls()
+    url = u.get("primary") or u.get("local")
+    with PROJECT_LOCK:
+        proj = project or active_project()
+        if not proj:
+            tok = CONFIG.get("token", "")
+            return "\n".join([
+                "OpenPath connection",
+                f"URL: {url}",
+                f"Token: {tok}",
+                "Paste this into your AI. Call handshake() first. Work only inside the folder.",
+            ])
+        lines = [
+            "OpenPath connection",
+            f"URL: {url}",
+            f"Project: {proj.get('name')}",
+            f"Folder: {proj.get('root')}",
+            "",
+            "Paste this into your AI. Call handshake() first, then goal().",
+            "Work only inside your folder. Talk to the other agents with say() and inbox().",
+            "Do not rewrite goal.md after it exists. The operator owns the goal.",
+            "",
+        ]
+        goal = (proj.get("goal") or "").strip()
+        if goal:
+            lines += ["Goal:", goal, ""]
+        else:
+            lines += ["Goal: (empty). If the operator asked you to write it, call write_file('goal.md', ...) once.", ""]
+        if not u.get("list"):
+            lines += ["The public link is still starting. Use the URL above for now, and copy this again when a public URL appears.", ""]
+        for a in proj.get("agents") or []:
+            lines += [f"{a.get('name')}", f"Token: {a.get('token')}", f"Folder: {a.get('root')}", ""]
+        lines += [f"Operator token (whole project folder): {CONFIG.get('token', '')}"]
+        return "\n".join(lines).rstrip() + "\n"
+
+
+def lane_context(who: dict) -> Dict[str, Any]:
+    proj = project_for_who(who)
+    if not proj:
+        return {"goal": "", "teammates": [], "lane": None,
+                "team": {"goal": "GET /api/team/goal", "say": "POST /api/team/say", "inbox": "GET /api/team/inbox"}}
+    mates = [{"name": a.get("name"), "status": a.get("status") or "idle"} for a in proj.get("agents") or []]
+    lane = None
+    if who.get("agent_id"):
+        ag = _agent_in(proj, who["agent_id"])
+        if ag:
+            lane = {"id": ag["id"], "name": ag["name"], "root": ag["root"]}
+    return {"goal": proj.get("goal") or "", "project": {"id": proj["id"], "name": proj.get("name")},
+            "teammates": mates, "lane": lane,
+            "team": {"goal": "GET /api/team/goal", "say": "POST /api/team/say {to, body}",
+                     "inbox": "GET /api/team/inbox"}}
+
+
+def authenticate_lane(token: str, ip: str) -> Optional[dict]:
+    found = lookup_lane(token)
+    if not found:
+        return None
+    proj, ag = found
+    if not os.path.isdir(ag.get("root") or ""):
+        raise OPError("This agent's folder is missing. Set it again from the Agent screen.", 409, "no_workspace")
+    LANE.set({"project_id": proj["id"], "agent_id": ag["id"], "root": ag["root"], "name": ag["name"]})
+    with PROJECT_LOCK:
+        ag["last_seen"] = time.time()
+        if ag.get("status") in (None, "", "idle"):
+            ag["status"] = "connected"
+    track_agent(ag["name"], ip)
+    return {"agent": ag["name"], "ip": ip, "role": "ai", "project_id": proj["id"], "agent_id": ag["id"],
+            "root": ag["root"]}
+
+
+def bind_global_project(who: dict) -> dict:
+    LANE.set(None)
+    proj = active_project()
+    if proj and os.path.normcase(os.path.realpath(proj.get("root") or "")) == os.path.normcase(global_root()):
+        who["project_id"] = proj["id"]
+    return who
+
+
+def stop_runners(project_id: Optional[str] = None) -> None:
+    with RUN_LOCK:
+        ids = [project_id] if project_id else list(RUN_STOP.keys())
+        running = False
+        for pid in ids:
+            ev = RUN_STOP.get(pid)
+            if ev:
+                ev.set()
+                running = True
+        if project_id is None and not running:
+            return
+    if project_id:
+        targets = [project_id]
+    else:
+        with PROJECT_LOCK:
+            targets = [p.get("id") for p in _projects()]
+    with PROJECT_LOCK:
+        for pid in targets:
+            proj = project_by_id(pid or "")
+            if not proj:
+                continue
+            for a in proj.get("agents") or []:
+                if a.get("status") in ("running", "waiting"):
+                    a["status"] = "stopped"
+                    a["last_step"] = "Stopped"
+            add_step(proj, "OpenPath", "Agents stopped")
+        _save_projects()
+    with RUN_CV:
+        RUN_CV.notify_all()
+
+
+def _provider() -> dict:
+    p = CONFIG.get("provider") or {}
+    return {"base_url": (p.get("base_url") or "https://api.openai.com/v1").rstrip("/"),
+            "model": p.get("model") or "gpt-4o-mini",
+            "api_key": p.get("api_key") or "",
+            "concurrency": int(clamp(p.get("concurrency", 4), 1, 20, 4)),
+            "step_budget": int(clamp(p.get("step_budget", 20), 1, 100, 20))}
+
+
+_LANE_TOOLS = [
+    {"type": "function", "function": {"name": "read_file", "description": "Read a file inside your folder.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
+    {"type": "function", "function": {"name": "write_file", "description": "Create or overwrite a file inside your folder.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
+    {"type": "function", "function": {"name": "patch_file", "description": "Replace an exact block of text in a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "search": {"type": "string"}, "replace": {"type": "string"}}, "required": ["path", "search", "replace"]}}},
+    {"type": "function", "function": {"name": "list_dir", "description": "List a folder.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": []}}},
+    {"type": "function", "function": {"name": "run_command", "description": "Run a non-interactive shell command in your folder.",
+        "parameters": {"type": "object", "properties": {"cmd": {"type": "string"}}, "required": ["cmd"]}}},
+    {"type": "function", "function": {"name": "send_message", "description": "Send a message to another agent or to all.",
+        "parameters": {"type": "object", "properties": {"to": {"type": "string"}, "body": {"type": "string"}}, "required": ["body"]}}},
+    {"type": "function", "function": {"name": "finish", "description": "Stop because the goal is done or you are blocked.",
+        "parameters": {"type": "object", "properties": {"summary": {"type": "string"}}, "required": ["summary"]}}},
+]
+
+
+def _chat(messages: List[dict], tools: Optional[List[dict]] = None) -> dict:
+    prov = _provider()
+    if not prov["api_key"]:
+        raise OPError("No API key saved. Add one on the Agent screen, or paste the connection into your AI.", 400, "no_key")
+    url = prov["base_url"] + "/chat/completions"
+    body: Dict[str, Any] = {"model": prov["model"], "messages": messages, "temperature": 0.2}
+    if tools:
+        body["tools"] = tools
+        body["tool_choice"] = "auto"
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST", headers={
+        "Authorization": "Bearer " + prov["api_key"],
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=90) as resp:
+            return json.loads(resp.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", "replace")[:500]
+        raise OPError(f"The model API returned HTTP {e.code}: {raw}", 502, "provider")
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise OPError(f"Could not reach the model API: {e}", 502, "provider")
+
+
+def _tool_result(name: str, args: dict, who: dict) -> str:
+    try:
+        if name == "read_file":
+            r = process_crud({"op": "read", "path": args.get("path") or ""}, who)
+            if r.get("status") == "PENDING":
+                return "PENDING " + r.get("task_id", "")
+            return truncate(str(r.get("result", {}).get("content", "")), 6000)[0]
+        if name == "write_file":
+            r = process_crud({"op": "write", "path": args.get("path") or "", "content": args.get("content") or ""}, who)
+            return "PENDING " + r.get("task_id", "") if r.get("status") == "PENDING" else "wrote " + str(args.get("path") or "")
+        if name == "patch_file":
+            r = process_crud({"op": "patch", "path": args.get("path") or "", "search": args.get("search") or "",
+                              "replace": args.get("replace") or ""}, who)
+            return "PENDING " + r.get("task_id", "") if r.get("status") == "PENDING" else "patched " + str(args.get("path") or "")
+        if name == "list_dir":
+            r = process_crud({"op": "list", "path": args.get("path") or "."}, who)
+            names = [e.get("name", "") for e in r.get("result", {}).get("entries", [])][:80]
+            return "\n".join(names) or "(empty)"
+        if name == "run_command":
+            r = process_exec({"cmd": args.get("cmd") or "", "cwd": ".", "wait": True}, who)
+            if r.get("status") == "PENDING":
+                return "PENDING " + r.get("task_id", "")
+            res = r.get("result") or {}
+            return truncate(f"exit {res.get('exit_code')}\n{res.get('stdout', '')}\n{res.get('stderr', '')}", 6000)[0]
+        if name == "send_message":
+            proj = project_for_who(who)
+            if not proj:
+                return "no project"
+            post_message(proj, who.get("agent") or "Agent", str(args.get("to") or "all"), str(args.get("body") or ""))
+            return "sent"
+        if name == "finish":
+            return str(args.get("summary") or "done")
+        return "unknown tool " + name
+    except OPError as e:
+        return f"ERROR {e.code}: {e.message}"
+
+
+def _recent_board(project: dict) -> str:
+    lines = []
+    for m in (project.get("messages") or [])[-12:]:
+        lines.append(f"{m.get('from')} -> {m.get('to')}: {m.get('body')}")
+    return "\n".join(lines) or "(no messages yet)"
+
+
+def _agent_loop(project_id: str, agent_id: str, stop: threading.Event) -> None:
+    try:
+        _agent_loop_body(project_id, agent_id, stop)
+    finally:
+        with RUN_CV:
+            RUN_ALIVE[project_id] = max(0, RUN_ALIVE.get(project_id, 1) - 1)
+            RUN_CV.notify_all()
+
+
+def _agent_loop_body(project_id: str, agent_id: str, stop: threading.Event) -> None:
+    with PROJECT_LOCK:
+        proj = project_by_id(project_id)
+        ag = _agent_in(proj, agent_id) if proj else None
+        if not proj or not ag:
+            return
+        lane = {"project_id": proj["id"], "agent_id": ag["id"], "root": ag["root"], "name": ag["name"]}
+        who = {"agent": ag["name"], "ip": "127.0.0.1", "role": "ai", "project_id": proj["id"], "agent_id": ag["id"]}
+        goal = proj.get("goal") or "(no goal yet)"
+        mates = ", ".join(a.get("name", "") for a in proj.get("agents") or [])
+        board = _recent_board(proj)
+        name = ag["name"]
+        root = ag["root"]
+    LANE.set(lane)
+    system = (
+        f"You are {name}, an agent in an OpenPath project. Your folder is {root}. "
+        "Every path is relative to that folder. You cannot leave it. The Safety Shield blocks dangerous commands.\n"
+        f"Teammates: {mates}.\nGoal:\n{goal}\n\nRecent messages:\n{board}\n\n"
+        "Use the tools to do the work. send_message to coordinate. Call finish when the goal is done or you are blocked. "
+        "Do not edit goal.md."
+    )
+    messages: List[dict] = [{"role": "system", "content": system},
+                            {"role": "user", "content": "Start. Take the next useful step toward the goal."}]
+    budget = _provider()["step_budget"]
+    try:
+        with PROJECT_LOCK:
+            ag = _agent_in(project_by_id(project_id), agent_id)
+            if ag:
+                ag["status"] = "running"
+                _save_projects()
+        for _ in range(budget):
+            if stop.is_set() or RUNTIME.get("crushed"):
+                break
+            data = _chat(messages, _LANE_TOOLS)
+            choice = ((data.get("choices") or [{}])[0].get("message") or {})
+            calls = choice.get("tool_calls") or []
+            if not calls:
+                text = (choice.get("content") or "").strip() or "Stopped without a tool call."
+                _note_action(who, text[:300])
+                break
+            messages.append({"role": "assistant", "content": choice.get("content") or "", "tool_calls": calls})
+            finished = False
+            for tc in calls:
+                if stop.is_set():
+                    break
+                fn = (tc.get("function") or {})
+                tname = fn.get("name") or ""
+                try:
+                    args = json.loads(fn.get("arguments") or "{}")
+                except ValueError:
+                    args = {}
+                if not isinstance(args, dict):
+                    args = {}
+                result = _tool_result(tname, args, who)
+                messages.append({"role": "tool", "tool_call_id": tc.get("id") or "", "content": result[:6000]})
+                if tname == "finish":
+                    finished = True
+            if finished or stop.is_set():
+                break
+        with PROJECT_LOCK:
+            ag = _agent_in(project_by_id(project_id), agent_id)
+            if ag and ag.get("status") != "error":
+                ag["status"] = "stopped" if stop.is_set() or RUNTIME.get("crushed") else "done"
+            _save_projects()
+    except OPError as e:
+        _note_action(who, f"Stopped: {e.message}")
+        with PROJECT_LOCK:
+            ag = _agent_in(project_by_id(project_id), agent_id)
+            if ag:
+                ag["status"] = "error"
+                ag["last_step"] = e.message[:300]
+            _save_projects()
+    except Exception as e:
+        _note_action(who, f"Stopped: {e}")
+        with PROJECT_LOCK:
+            ag = _agent_in(project_by_id(project_id), agent_id)
+            if ag:
+                ag["status"] = "error"
+            _save_projects()
+
+
+def _gate_enter(stop: threading.Event, project_id: str) -> bool:
+    with RUN_CV:
+        while True:
+            limit = _provider()["concurrency"]
+            running = sum(RUN_ALIVE.values())
+            if stop.is_set() or RUNTIME.get("crushed"):
+                return False
+            if running < limit:
+                RUN_ALIVE[project_id] = RUN_ALIVE.get(project_id, 0) + 1
+                return True
+            RUN_CV.wait(0.4)
+
+
+def start_runners(project_id: str) -> dict:
+    prov = _provider()
+    if not prov["api_key"]:
+        raise OPError("Add an API key on the Agent screen before running agents on this PC.", 400, "no_key")
+    with PROJECT_LOCK:
+        proj = project_by_id(project_id)
+        if not proj:
+            raise OPError("Project not found.", 404, "not_found")
+        if not proj.get("agents"):
+            ensure_agents(proj, 1, False)
+            _save_projects()
+        agents = list(proj.get("agents") or [])
+    stop = threading.Event()
+    with RUN_LOCK:
+        old = RUN_STOP.get(project_id)
+        if old:
+            old.set()
+        RUN_STOP[project_id] = stop
+    for ag in agents:
+        with PROJECT_LOCK:
+            cur = _agent_in(project_by_id(project_id), ag["id"])
+            if cur:
+                cur["status"] = "waiting"
+        _save_one_status()
+
+        def _boot(aid: str = ag["id"], ev: threading.Event = stop, pid: str = project_id) -> None:
+            if not _gate_enter(ev, pid):
+                with PROJECT_LOCK:
+                    a = _agent_in(project_by_id(pid), aid)
+                    if a and a.get("status") == "waiting":
+                        a["status"] = "stopped"
+                    _save_projects()
+                return
+            _agent_loop(pid, aid, ev)
+
+        threading.Thread(target=_boot, name=f"openpath-{ag['id']}", daemon=True).start()
+    with PROJECT_LOCK:
+        add_step(project_by_id(project_id), "OpenPath", f"Started {len(agents)} agent(s) on this PC")
+        _save_projects()
+    return {"started": len(agents), "concurrency": prov["concurrency"]}
+
+
+def _save_one_status() -> None:
+    with PROJECT_LOCK:
+        _save_projects()
+
+
+def draft_goal(project_id: str, hint: str) -> dict:
+    prov = _provider()
+    if not prov["api_key"]:
+        return {"ok": True, "mode": "connection", "connection": connection_block(project_by_id(project_id))
+                + f"\nThe operator asked you to write the goal from this hint:\n{hint}\n"}
+    messages = [{"role": "system", "content": "Write a clear goal.md for a coding agent. Plain markdown. No preamble."},
+                {"role": "user", "content": hint.strip() or "Describe a small, concrete software task."}]
+    data = _chat(messages, None)
+    text = (((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+    if not text:
+        raise OPError("The model returned an empty goal.", 502, "provider")
+    set_project_goal(project_id, text, source="AI draft")
+    return {"ok": True, "mode": "saved", "goal": text}
+
+
+def home_start(folder: str, goal: str, agents: int, separate: bool, run_local: bool, who: dict, tunnel: bool = True) -> dict:
+    if RUNTIME["crushed"]:
+        raise OPError("System is in lockdown. Rearm before starting.", 423, "crushed")
+    raw = (folder or "").strip() or CONFIG.get("workspace") or ""
+    info = validate_workspace(raw)
+    root = _ensure_dir(info)
+    _apply_config_update({"workspace": root, "mode": "FULL_AUTO", "create_workspace": True}, who)
+    proj = upsert_project(os.path.basename(root) or "Project", root, goal or None, agents or 1, separate)
+    warning = ""
+    try:
+        tc = CONFIG.get("tunnel", {})
+        if tunnel and find_binary("cloudflared", tc.get("cloudflared_path", "")):
+            info_t = TM.info("cloudflare")
+            if info_t.get("status") not in ("online", "starting"):
+                TM.start("cloudflare", who)
+                warning = "Cloudflare tunnel is starting. The link updates when the public URL appears."
+        elif tunnel:
+            warning = "cloudflared is not installed. The connection uses this computer until you install it from Advanced."
+    except OPError as e:
+        warning = e.message
+    started = None
+    if run_local:
+        if _provider()["api_key"]:
+            started = start_runners(proj["id"])
+        else:
+            warning = (warning + " " if warning else "") + "No API key saved, so Start copied a connection instead of running agents here."
+    return {"ok": True, "project_id": proj["id"], "connection": connection_block(proj),
+            "warning": warning.strip(), "started": started, "projects": projects_public(True)}
+
+
 # ------------------------------------------------------------------ auth helpers
 _PROXY_HEADERS = ("x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "cf-connecting-ip", "cf-ray",
                   "x-real-ip", "ngrok-trace-id", "forwarded", "x-original-host")
@@ -3094,7 +3863,7 @@ def require_ui(request: Request) -> Dict[str, Any]:
     return {"agent": "Operator", "ip": "127.0.0.1", "role": "ui"}
 
 
-def require_bearer(request: Request) -> Dict[str, Any]:
+def _require_bearer_sync(request: Request) -> Dict[str, Any]:
     ip = client_ip(request)
     now = time.time()
     with RUNTIME_LOCK:
@@ -3103,6 +3872,12 @@ def require_bearer(request: Request) -> Dict[str, Any]:
             raise OPError("Too many failed authentication attempts. Try again in a few minutes.", 429, "rate_limited")
     auth = request.headers.get("authorization", "")
     token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+    lane_who = authenticate_lane(token, ip) if token else None
+    if lane_who:
+        if RUNTIME["crushed"]:
+            raise OPError("OpenPath is in emergency lockdown (MASTER STOP & CRUSH). The operator must rearm it.", 423,
+                          "crushed")
+        return lane_who
     if not token or not secure_eq(token, CONFIG.get("token", "")):
         with RUNTIME_LOCK:
             f = RUNTIME["auth_failures"].setdefault(ip, {"count": 0, "first": now})
@@ -3117,13 +3892,35 @@ def require_bearer(request: Request) -> Dict[str, Any]:
                       "crushed")
     agent = (request.headers.get("x-openpath-agent") or "Remote Agent").strip()[:64] or "Remote Agent"
     track_agent(agent, ip)
-    return {"agent": agent, "ip": ip, "role": "ai"}
+    return bind_global_project({"agent": agent, "ip": ip, "role": "ai"})
 
 
-def require_ui_or_bearer(request: Request) -> Dict[str, Any]:
+def _publish_lane(who: Dict[str, Any]) -> None:
+    """Publish the lane into this request's context.
+
+    require_bearer used to set LANE inside a worker thread. Starlette copies the
+    request context into that thread and throws the copy away, so the endpoint
+    never saw the jail. Setting it here, on the request task, is what the
+    endpoint's thread inherits.
+    """
+    if who.get("agent_id") and who.get("root"):
+        LANE.set({"project_id": who.get("project_id"), "agent_id": who.get("agent_id"),
+                  "root": who.get("root"), "name": who.get("agent")})
+    else:
+        LANE.set(None)
+
+
+async def require_bearer(request: Request) -> Dict[str, Any]:
+    who = await run_in_threadpool(_require_bearer_sync, request)
+    _publish_lane(who)
+    return who
+
+
+async def require_ui_or_bearer(request: Request) -> Dict[str, Any]:
     if is_local(request) and secure_eq(request.headers.get("x-openpath-ui-key", ""), UI_KEY):
+        LANE.set(None)
         return {"agent": "Operator", "ip": "127.0.0.1", "role": "ui"}
-    return require_bearer(request)
+    return await require_bearer(request)
 
 
 # ------------------------------------------------------------------ request models
@@ -3235,7 +4032,8 @@ def api_handshake(who: Dict[str, Any] = Depends(require_bearer)) -> Dict[str, An
             "permissions": permissions_public(), "locked": CONFIG.get("workspace_locked"),
             "whitelist": CONFIG.get("whitelist", []), "protected_patterns": CONFIG.get("protected_patterns", []),
             "timeout": CONFIG.get("timeout"), "max_read_bytes": CONFIG.get("max_read_bytes"),
-            "tools": available_tools(), "tunnels": u, "session_snapshot": snap, "agent": who["agent"]}
+            "tools": available_tools(), "tunnels": u, "session_snapshot": snap, "agent": who["agent"],
+            **lane_context(who)}
 
 
 @app.post("/api/exec")
@@ -3326,6 +4124,7 @@ def api_state(cursor: int = 0, who: Dict[str, Any] = Depends(require_ui)) -> Dic
         "git": gs, "agents": agents_public(), "host": host_info(), "stats": stats,
         "shells": detect_shells(), "tools": available_tools(), "hard_blacklist": [label for label, _ in HARD_BLACKLIST],
         "port": NET["port"], "platform": "windows" if IS_WIN else ("macos" if IS_MAC else "linux"),
+        "projects": projects_public(True), "connection": connection_block(),
     }
 
 
@@ -3456,6 +4255,39 @@ def _apply_config_update(upd: Dict[str, Any], who: Dict[str, Any]) -> List[str]:
                         errors.append(f"tunnel.{tk}")
                 _VERSION_CACHE.clear()
                 changed.append("tunnel")
+            elif key == "provider":
+                if not isinstance(val, dict):
+                    raise OPError("provider must be an object", 400, "bad_config")
+                pr = CONFIG.setdefault("provider", dict(default_config()["provider"]))
+                for pk, pv in val.items():
+                    if pk == "base_url":
+                        s = str(pv or "").strip().rstrip("/")
+                        if s and not re.match(r"^https?://", s):
+                            raise OPError("provider.base_url must start with http:// or https://", 400, "bad_config")
+                        if s:
+                            pr["base_url"] = s
+                    elif pk == "model":
+                        s = str(pv or "").strip()[:120]
+                        if s:
+                            pr["model"] = s
+                    elif pk == "api_key":
+                        s = str(pv or "").strip()
+                        if s.startswith("\u2022"):
+                            continue
+                        pr["api_key"] = s
+                    elif pk == "concurrency":
+                        pr["concurrency"] = int(clamp(pv, 1, 20, 4))
+                    elif pk == "step_budget":
+                        pr["step_budget"] = int(clamp(pv, 1, 100, 20))
+                    elif pk == "preset":
+                        preset = _PROVIDER_PRESETS.get(str(pv))
+                        if not preset:
+                            raise OPError("provider preset must be openai or grok", 400, "bad_config")
+                        pr["base_url"] = preset["base_url"]
+                        pr["model"] = preset["model"]
+                    else:
+                        errors.append(f"provider.{pk}")
+                changed.append("provider")
             else:
                 errors.append(key)
         save_config()
@@ -3478,10 +4310,13 @@ def api_config_reset(who: Dict[str, Any] = Depends(require_ui)) -> Dict[str, Any
         keep = {k: CONFIG[k] for k in ("workspace", "token", "token_created")}
         keep_tunnel = {k: CONFIG["tunnel"].get(k, "") for k in ("ngrok_authtoken", "cf_tunnel_token",
                                                                  "cloudflared_path", "ngrok_path")}
+        keep_key = (CONFIG.get("provider") or {}).get("api_key", "")
         CONFIG.clear()
         CONFIG.update(d)
         CONFIG.update(keep)
         CONFIG["tunnel"].update(keep_tunnel)
+        if keep_key:
+            CONFIG["provider"]["api_key"] = keep_key
         if RUNTIME["crushed"]:
             CONFIG["workspace_locked"] = True
             CONFIG["mode"] = "MANUAL_APPROVAL"
@@ -3764,6 +4599,103 @@ def api_audit_recheck(event_id: int, who: Dict[str, Any] = Depends(require_ui)) 
     else:
         verdicts.append("Not a command or file event — nothing to re-check.")
     return {"ok": True, "allowed": allowed, "verdicts": verdicts, "mode": CONFIG.get("mode")}
+
+
+def _ui_project(project_id: str) -> dict:
+    proj = project_by_id(project_id)
+    if not proj:
+        raise OPError("Project not found.", 404, "not_found")
+    return proj
+
+
+def _bearer_project(who: dict) -> dict:
+    proj = project_for_who(who)
+    if not proj:
+        raise OPError("No project yet. Click Start on the OpenPath home screen.", 404, "no_project")
+    return proj
+
+
+@app.post("/api/home/start")
+def api_home_start(payload: Dict[str, Any] = Body(...), who: Dict[str, Any] = Depends(require_ui)) -> Dict[str, Any]:
+    return home_start(str(payload.get("folder") or ""), str(payload.get("goal") or ""),
+                      int(payload.get("agents") or 1), bool(payload.get("separate")),
+                      bool(payload.get("run_local")), who, bool(payload.get("tunnel", True)))
+
+
+@app.get("/api/projects")
+def api_projects(who: Dict[str, Any] = Depends(require_ui)) -> Dict[str, Any]:
+    return {"ok": True, "projects": projects_public(True), "connection": connection_block()}
+
+
+@app.post("/api/projects/{project_id}/select")
+def api_project_select(project_id: str, who: Dict[str, Any] = Depends(require_ui)) -> Dict[str, Any]:
+    proj = _ui_project(project_id)
+    with PROJECT_LOCK:
+        PROJECTS["active_id"] = proj["id"]
+        _save_projects()
+    _apply_config_update({"workspace": proj["root"]}, who)
+    return {"ok": True, "connection": connection_block(proj), "projects": projects_public(True)}
+
+
+@app.post("/api/projects/{project_id}/goal")
+def api_project_goal(project_id: str, payload: Dict[str, Any] = Body(...), who: Dict[str, Any] = Depends(require_ui)) -> Dict[str, Any]:
+    set_project_goal(project_id, str(payload.get("goal") if payload.get("goal") is not None else payload.get("text") or ""))
+    return {"ok": True, "projects": projects_public(True), "connection": connection_block(project_by_id(project_id))}
+
+
+@app.post("/api/projects/{project_id}/agents")
+def api_project_agents(project_id: str, payload: Dict[str, Any] = Body(...), who: Dict[str, Any] = Depends(require_ui)) -> Dict[str, Any]:
+    folders = payload.get("folders") if isinstance(payload.get("folders"), list) else []
+    with PROJECT_LOCK:
+        proj = _ui_project(project_id)
+        ensure_agents(proj, int(payload.get("count") or 1), bool(payload.get("separate")), [str(x) for x in folders])
+        _fanout_goal(proj)
+        add_step(proj, "OpenPath", f"{len(proj.get('agents') or [])} agent lane(s)")
+        _save_projects()
+    return {"ok": True, "projects": projects_public(True), "connection": connection_block(project_by_id(project_id))}
+
+
+@app.post("/api/projects/{project_id}/draft-goal")
+def api_project_draft(project_id: str, payload: Dict[str, Any] = Body(...), who: Dict[str, Any] = Depends(require_ui)) -> Dict[str, Any]:
+    _ui_project(project_id)
+    return draft_goal(project_id, str(payload.get("hint") or ""))
+
+
+@app.post("/api/projects/{project_id}/start")
+def api_project_start(project_id: str, who: Dict[str, Any] = Depends(require_ui)) -> Dict[str, Any]:
+    _ui_project(project_id)
+    if RUNTIME["crushed"]:
+        raise OPError("System is in lockdown. Rearm before starting agents.", 423, "crushed")
+    _apply_config_update({"mode": "FULL_AUTO"}, who)
+    started = start_runners(project_id)
+    return {"ok": True, **started, "connection": connection_block(project_by_id(project_id))}
+
+
+@app.post("/api/projects/{project_id}/stop")
+def api_project_stop(project_id: str, who: Dict[str, Any] = Depends(require_ui)) -> Dict[str, Any]:
+    _ui_project(project_id)
+    stop_runners(project_id)
+    return {"ok": True, "projects": projects_public(True)}
+
+
+@app.get("/api/team/goal")
+def api_team_goal(who: Dict[str, Any] = Depends(require_bearer)) -> Dict[str, Any]:
+    proj = _bearer_project(who)
+    return {"ok": True, "goal": proj.get("goal") or "", "project": proj.get("name"), "agent": who.get("agent")}
+
+
+@app.post("/api/team/say")
+def api_team_say(payload: Dict[str, Any] = Body(...), who: Dict[str, Any] = Depends(require_bearer)) -> Dict[str, Any]:
+    proj = _bearer_project(who)
+    msg = post_message(proj, who.get("agent") or "Agent", str(payload.get("to") or "all"), str(payload.get("body") or ""))
+    return {"ok": True, "message": msg}
+
+
+@app.get("/api/team/inbox")
+def api_team_inbox(since: float = 0, who: Dict[str, Any] = Depends(require_bearer)) -> Dict[str, Any]:
+    proj = _bearer_project(who)
+    msgs = [m for m in (proj.get("messages") or []) if float(m.get("ts") or 0) > float(since or 0)]
+    return {"ok": True, "messages": msgs[-100:]}
 
 
 @app.post("/api/audit/clear")

@@ -40,7 +40,7 @@ LOCAL_URL = "http://127.0.0.1:8000"
 TOKEN = ""
 # --------------------------------------------------------------------------------------------
 
-__version__ = "1.0.0"
+__version__ = "1.2.0"
 __all__ = ["OpenPathClient", "OpenPathError"]
 
 # HTTP codes that mean "this tunnel/origin is unreachable" -> safe to try the next URL
@@ -299,6 +299,19 @@ class OpenPathClient:
 
     def stat(self, path):
         return self._crud({"op": "stat", "path": path})
+
+    # ------------------------------------------------------------------ team
+    def goal(self):
+        """The shared goal.md text for this project."""
+        return self._request("GET", "/api/team/goal").get("goal", "")
+
+    def say(self, body, to="all"):
+        """Post a message to one teammate or to 'all'."""
+        return self._request("POST", "/api/team/say", {"to": to, "body": body}).get("message", {})
+
+    def inbox(self, since=0):
+        """Messages on the project board since a unix timestamp."""
+        return self._request("GET", "/api/team/inbox", params={"since": since}).get("messages", [])
 
     # ------------------------------------------------------------------ git
     def git_status(self):

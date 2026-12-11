@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 — 2026-12-11
+
+- Home is the first screen: one folder, Start, Stop, and a plain-language step feed. Advanced keeps the previous dashboard.
+- New installs default to Full Autonomous. Start switches the selected project to Full Autonomous.
+- Projects with 1–100 agents. Each agent has its own folder jail and its own token. They share `goal.md` (read-only for agents once set) and a message board.
+- Optional local runner for any OpenAI-compatible endpoint (OpenAI, Grok, or a custom base URL). The key stays in `openpath_config.json`.
+- SDK: `goal()`, `say()`, `inbox()`.
+
 ## 1.0.0 — 2026-10-31
 
 First complete release.

@@ -347,6 +347,22 @@ body.with-term.term-collapsed .toasts{bottom:58px}
 .flex{display:flex;align-items:center;gap:8px}.flex.wrap{flex-wrap:wrap}.flex.between{justify-content:space-between}.col-gap{display:flex;flex-direction:column;gap:10px}
 .mt0{margin-top:0}.w100{width:100%}
 .bar{height:6px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}.bar>i{display:block;height:100%;border-radius:6px;background:var(--ochre)}
+.home-wrap{max-width:740px;margin:28px auto 56px;display:flex;flex-direction:column;gap:14px}
+.home-wrap h1{margin:0;font:500 46px/1.05 var(--serif);letter-spacing:-.03em}
+.home-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.home-row .grow{flex:1;min-width:180px}
+.start-btn{height:58px;border-radius:16px;font-size:18px}
+.feed{display:flex;flex-direction:column;gap:6px;max-height:380px;overflow:auto}
+.feed .row{display:grid;grid-template-columns:78px minmax(90px,140px) 1fr;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.04);font-size:12.5px}
+.agent-wrap{display:flex;flex-direction:column;gap:14px}
+.lane-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:14px}
+.lane-card{padding:12px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.05);display:flex;flex-direction:column;gap:6px}
+#advTabs{display:contents}
+#advTabs[hidden]{display:none!important}
+.guide-bubble{position:fixed;z-index:450;pointer-events:none;background:var(--terra);color:#2a120c;font-weight:700;padding:8px 14px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:bob 1s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px)}}
+body.simple #modeSeg,body.simple #expandAllBtn,body.simple .crush .l2{display:none}
+@media(max-width:900px){.lane-grid{grid-template-columns:1fr}.feed .row{grid-template-columns:1fr}.home-wrap h1{font-size:34px}}
 </style>
 </head>
 <body class="with-term term-collapsed">
@@ -379,10 +395,15 @@ body.with-term.term-collapsed .toasts{bottom:58px}
   </div>
   <div class="tb-row tb-sub">
     <nav class="tabs" id="tabs">
-      <button data-view="dashboard" class="active"><span class="ms sm">grid_view</span>Dashboard</button>
-      <button data-view="activity"><span class="ms sm">query_stats</span>Activity &amp; Audit <span class="count" id="tabActCount">0</span></button>
-      <button data-view="studio"><span class="ms sm">hub</span>Connection Studio</button>
-      <button data-view="settings"><span class="ms sm">tune</span>Settings</button>
+      <button data-view="home" class="active"><span class="ms sm">play_arrow</span>Home</button>
+      <button data-view="agent"><span class="ms sm">groups</span>Agent</button>
+      <button type="button" data-act="toggle-advanced" id="advToggle"><span class="ms sm">tune</span>Advanced</button>
+      <span id="advTabs" hidden>
+        <button data-view="dashboard"><span class="ms sm">grid_view</span>Dashboard</button>
+        <button data-view="activity"><span class="ms sm">query_stats</span>Activity &amp; Audit <span class="count" id="tabActCount">0</span></button>
+        <button data-view="studio"><span class="ms sm">hub</span>Connection Studio</button>
+        <button data-view="settings"><span class="ms sm">tune</span>Settings</button>
+      </span>
     </nav>
     <div class="grow"></div>
     <div class="chips" id="statusChips"></div>
@@ -400,8 +421,99 @@ body.with-term.term-collapsed .toasts{bottom:58px}
   </div>
   <div class="banner off hidden" id="offlineBanner"><span class="ms">cloud_off</span> OpenPath server is unreachable — retrying… (is <code>server.py</code> still running?)</div>
 
+  <!-- ================================================================= HOME -->
+  <section class="view active" id="view-home">
+    <div class="home-wrap">
+      <div>
+        <h1>Start</h1>
+        <p class="hint">One click. Full Autonomous. The agents stay inside the folder you pick.</p>
+      </div>
+      <div class="home-row">
+        <div class="input-ic grow"><span class="ms">folder</span><input class="input" id="homeFolder" spellcheck="false" placeholder="Project folder"></div>
+        <button class="btn" data-act="home-browse"><span class="ms sm">folder_open</span>Folder</button>
+      </div>
+      <textarea class="input" id="homeGoal" rows="3" placeholder="What should they do? Leave this empty and an AI can write the goal."></textarea>
+      <div class="home-row">
+        <label class="hint">Agents <input class="input" id="homeCount" type="number" min="1" max="100" value="1" style="width:84px;height:36px"></label>
+        <label class="hint"><input type="checkbox" id="homeSeparate"> Separate folder for each agent</label>
+        <label class="hint"><input type="checkbox" id="homeRun"> Also run on this PC if an API key is saved</label>
+      </div>
+      <div class="home-row">
+        <button class="btn primary start-btn grow" id="startBtn" data-act="home-start"><span class="ms">play_arrow</span>Start</button>
+        <button class="btn start-btn" id="stopBtn" data-act="crush"><span class="ms crimson">stop_circle</span>Stop</button>
+      </div>
+      <p class="hint" id="homeKeyLine">Checking…</p>
+      <div id="homeConnWrap" class="hidden">
+        <div class="sub-title"><span class="caps">One connection</span></div>
+        <pre class="code" id="homeConnection"></pre>
+        <button class="btn primary" id="homeCopy" data-act="home-copy"><span class="ms sm">content_copy</span>Copy connection</button>
+      </div>
+      <div>
+        <div class="sub-title"><span class="caps">Steps</span></div>
+        <div class="feed" id="homeFeed"><div class="empty">Steps show up here as soon as an agent works.</div></div>
+      </div>
+      <div class="home-row" id="homeProjects"></div>
+    </div>
+  </section>
+
+  <!-- ================================================================= AGENT -->
+  <section class="view" id="view-agent">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow"><span class="ms sm">groups</span><span class="caps">Agent</span></div>
+        <h1>Agents</h1>
+        <p>One goal. Many agents. They can share a folder or each take their own, and they talk to each other.</p>
+      </div>
+    </div>
+    <div class="agent-wrap">
+      <div class="pills" id="agentProjectTabs"></div>
+      <div class="lane-grid">
+        <div class="col">
+          <label class="caps lbl">goal.md</label>
+          <textarea class="input" id="agentGoal" rows="8" placeholder="The goal every agent follows."></textarea>
+          <div class="home-row">
+            <button class="btn primary" data-act="agent-save-goal">Save goal</button>
+            <button class="btn" data-act="agent-draft">Let the AI write it</button>
+          </div>
+          <input class="input" id="agentHint" placeholder="Hint for the AI, if you want one">
+          <div class="home-row">
+            <label class="hint">Agents <input class="input" id="agentCount" type="number" min="1" max="100" value="1" style="width:84px;height:36px"></label>
+            <label class="hint"><input type="checkbox" id="agentSeparate"> Separate folder for each</label>
+            <button class="btn" data-act="agent-add">Add agents</button>
+          </div>
+          <div id="agentLanes" class="col-gap"></div>
+        </div>
+        <div class="col">
+          <article class="card open">
+            <header class="card-head"><div class="ch-main"><div class="ch-title">Run on this PC</div><div class="ch-sum">OpenAI, Grok, or any compatible API</div></div></header>
+            <div class="card-body"><div class="card-inner"><div class="card-pad col-gap">
+              <select class="input" id="provPreset"><option value="openai">OpenAI</option><option value="grok">Grok</option><option value="custom">Custom base URL</option></select>
+              <input class="input" id="provBase" placeholder="https://api.openai.com/v1" spellcheck="false">
+              <input class="input" id="provModel" placeholder="model" spellcheck="false">
+              <input class="input" id="provKey" type="password" placeholder="API key — stays on this PC" autocomplete="off">
+              <div class="home-row">
+                <label class="hint">At once <input class="input" id="provConc" type="number" min="1" max="20" value="4" style="width:72px;height:36px"></label>
+                <label class="hint">Steps <input class="input" id="provSteps" type="number" min="1" max="100" value="20" style="width:72px;height:36px"></label>
+              </div>
+              <div class="home-row">
+                <button class="btn" data-act="prov-save">Save key</button>
+                <button class="btn primary" data-act="agent-run">Run agents</button>
+                <button class="btn" data-act="agent-stop">Stop agents</button>
+              </div>
+              <p class="hint">The key is stored in openpath_config.json on this computer. It is not copied into the connection or into goal.md.</p>
+            </div></div></div>
+          </article>
+          <div>
+            <div class="sub-title"><span class="caps">Messages</span></div>
+            <div class="feed" id="agentBoard"><div class="empty">Agents post here.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ================================================================= DASHBOARD -->
-  <section class="view active" id="view-dashboard">
+  <section class="view" id="view-dashboard">
     <div class="grid-dash">
       <!-- LEFT -->
       <div class="col">
@@ -1039,6 +1151,7 @@ body.with-term.term-collapsed .toasts{bottom:58px}
 
 <div id="tooltip"></div>
 <div class="toasts" id="toasts"></div>
+<div id="guide" class="guide-bubble hidden">Click Start</div>
 <script>
 "use strict";
 /* =====================================================================
@@ -1266,17 +1379,93 @@ function confirmBox(title, html, okLabel = "Confirm", danger = false) {
 }
 
 /* ------------------------------------------------------------- views */
+function activeProject(st) {
+  const ps = (st && st.projects) || [];
+  return ps.find((p) => p.active) || ps[0] || null;
+}
+function placeGuide(el, text) {
+  const g = $("#guide");
+  if (!g) return;
+  if (!el || LS.get("guideDone")) { g.classList.add("hidden"); return; }
+  g.textContent = text;
+  g.classList.remove("hidden");
+  const r = el.getBoundingClientRect();
+  g.style.left = Math.max(16, Math.min(r.left, window.innerWidth - 220)) + "px";
+  g.style.top = Math.max(12, r.top - 46) + "px";
+}
+function maybeGuide() {
+  if (LS.get("guideDone") || (S.view !== "home" && S.view !== "agent")) { const g = $("#guide"); if (g) g.classList.add("hidden"); return; }
+  if (S.guideStep === "copy") placeGuide($("#homeCopy"), "Paste this into your AI");
+  else placeGuide($("#startBtn"), "Click Start");
+}
+function renderFeed(el, steps, empty) {
+  if (!el) return;
+  if (!steps.length) { setHTML(el, `<div class="empty">${esc(empty)}</div>`); return; }
+  setHTML(el, steps.slice().reverse().map((s) => `<div class="row"><span class="mono dim">${esc(tstr(s.ts))}</span><b>${esc(s.agent)}</b><span>${esc(s.text)}</span></div>`).join(""));
+}
+function renderHome(st) {
+  if (!st) return;
+  const folder = $("#homeFolder");
+  if (folder && document.activeElement !== folder && (!folder.value || folder.value === S.lastWs)) folder.value = st.workspace.path;
+  S.lastWs = st.workspace.path;
+  const proj = activeProject(st);
+  renderFeed($("#homeFeed"), (proj && proj.steps) || [], "Steps show up here as soon as an agent works.");
+  const wrap = $("#homeConnWrap");
+  const show = !!(proj || S.started);
+  if (wrap) wrap.classList.toggle("hidden", !show);
+  if (show && $("#homeConnection")) $("#homeConnection").textContent = st.connection || "";
+  const ps = st.projects || [];
+  setHTML("#homeProjects", ps.map((p) => `<button class="btn sm ${p.active ? "primary" : ""}" data-act="select-project" data-id="${esc(p.id)}">${esc(p.name)} · ${(p.agents || []).length}</button>`).join(""));
+  const hasKey = !!(st.config.provider && st.config.provider.has_api_key);
+  const line = $("#homeKeyLine");
+  if (line) line.textContent = hasKey ? "An API key is saved. Tick “Also run on this PC” and Start will run the agents here too." : "No API key yet. Start copies one connection you can paste into any AI.";
+  maybeGuide();
+}
+function fillProvider(st) {
+  const p = (st.config && st.config.provider) || {};
+  if (S.provFilled) {
+    if (!$("#provKey").value) $("#provKey").placeholder = p.has_api_key ? "Key saved — type a new one to replace it" : "API key — stays on this PC";
+    return;
+  }
+  S.provFilled = true;
+  const base = p.base_url || "";
+  $("#provPreset").value = base.includes("x.ai") ? "grok" : (base.includes("openai.com") || !base ? "openai" : "custom");
+  $("#provBase").value = base;
+  $("#provModel").value = p.model || "";
+  $("#provConc").value = p.concurrency || 4;
+  $("#provSteps").value = p.step_budget || 20;
+  if (!$("#provKey").value) $("#provKey").placeholder = p.has_api_key ? "Key saved — type a new one to replace it" : "API key — stays on this PC";
+}
+function renderAgent(st) {
+  if (!st || S.view !== "agent") return;
+  const ps = st.projects || [];
+  setHTML("#agentProjectTabs", ps.map((p) => `<button class="fpill ${p.active ? "active" : ""}" data-act="select-project" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join("") || `<span class="hint">Click Start on Home to open the first project.</span>`);
+  const proj = activeProject(st);
+  const goal = $("#agentGoal");
+  if (goal && document.activeElement !== goal && proj && goal.dataset.pid !== proj.id) { goal.value = proj.goal || ""; goal.dataset.pid = proj.id; }
+  const lanes = $("#agentLanes");
+  if (lanes) {
+    const rows = ((proj && proj.agents) || []).map((a) => `<div class="lane-card"><div class="flex between"><b>${esc(a.name)}</b><span class="badge">${esc(a.status || "idle")}</span></div><div class="mono ellipsis dim" title="${esc(a.root)}">${esc(a.root)}</div><div>${esc(a.last_step || "No steps yet")}</div><button class="btn sm" data-act="copy-agent" data-id="${esc(a.id)}">Copy this agent's connection</button></div>`).join("");
+    setHTML(lanes, rows || `<div class="empty">No agents yet.</div>`);
+  }
+  renderFeed($("#agentBoard"), ((proj && proj.messages) || []).map((m) => ({ ts: m.ts, agent: m.from, text: `to ${m.to}: ${m.body}` })), "Agents post here.");
+  fillProvider(st);
+}
 function setView(v) {
   S.view = v;
   $$(".view").forEach((x) => x.classList.toggle("active", x.id === "view-" + v));
   $$("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
   document.body.classList.toggle("with-term", v === "dashboard");
+  document.body.classList.toggle("simple", v === "home" || v === "agent");
   LS.set("view", v);
   if (v === "activity") loadAudit();
   if (v === "studio") loadDocs(true);
   if (v === "settings" && !S.settingsDirty && S.st) fillSettings(S.st.config);
+  if (v === "home" && S.st) renderHome(S.st);
+  if (v === "agent" && S.st) renderAgent(S.st);
   updateExpandAllLabel();
   window.scrollTo({ top: 0 });
+  maybeGuide();
 }
 $("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-view]"); if (b) setView(b.dataset.view); });
 
@@ -1296,6 +1485,8 @@ function onState(st) {
   appendLogs(st.logs || [], st.logs_reset && !S.first);
   S.cursor = st.cursor;
   renderTop(st);
+  renderHome(st);
+  renderAgent(st);
   renderDashboard(st);
   renderTerminalMeta(st);
   if (S.view === "studio") renderStudio(st);
@@ -2043,7 +2234,52 @@ const A = {
   "cfg-save": async () => { const r = await run(() => api("POST", "/api/config/update", collectSettings()), (x) => `Saved · ${x.changed.length} section(s) reloaded`); if (r) { S.settingsDirty = false; fillSettings(r.config); } },
   "cfg-revert": () => { if (S.st) { fillSettings(S.st.config); toast("Unsaved changes discarded", "info"); } },
   "cfg-reset": async () => { if (await confirmBox("Reset to safe defaults?", "Restores mode, permissions, lists, shell, timeout and Git settings to defaults. Your workspace path, token and tunnel credentials are kept.", "Reset", true)) { const r = await run(() => api("POST", "/api/config/reset"), "Settings reset to safe defaults"); if (r) fillSettings(r.config); } },
+  "toggle-advanced": () => { const box = $("#advTabs"); const open = box.hidden; box.hidden = !open; LS.set("advanced", open); if (open) setView("dashboard"); },
+  "home-browse": () => openWorkspace(),
+  "home-start": async () => {
+    const r = await run(() => api("POST", "/api/home/start", { folder: $("#homeFolder").value.trim(), goal: $("#homeGoal").value, agents: Number($("#homeCount").value || 1), separate: $("#homeSeparate").checked, run_local: $("#homeRun").checked }));
+    if (!r) return;
+    S.started = true;
+    if ($("#homeConnection")) $("#homeConnection").textContent = r.connection || "";
+    $("#homeConnWrap").classList.remove("hidden");
+    if (r.connection) await copyText(r.connection, "Connection copied");
+    if (r.warning) toast(r.warning, "info", 6000);
+    S.guideStep = "copy";
+    maybeGuide();
+  },
+  "home-copy": async () => { const text = ($("#homeConnection") && $("#homeConnection").textContent) || (S.st && S.st.connection) || ""; if (!text) return; await copyText(text, "Connection copied"); LS.set("guideDone", true); maybeGuide(); },
+  "select-project": async (el) => { await run(() => api("POST", "/api/projects/" + el.dataset.id + "/select")); },
+  "agent-save-goal": async () => { const p = activeProject(S.st); if (!p) { toast("Click Start on Home first", "info"); return; } await run(() => api("POST", "/api/projects/" + p.id + "/goal", { goal: $("#agentGoal").value }), "Goal saved"); $("#agentGoal").dataset.pid = ""; },
+  "agent-draft": async () => {
+    const p = activeProject(S.st); if (!p) { toast("Click Start on Home first", "info"); return; }
+    const r = await run(() => api("POST", "/api/projects/" + p.id + "/draft-goal", { hint: $("#agentHint").value }));
+    if (!r) return;
+    if (r.mode === "connection") { $("#homeConnection").textContent = r.connection; $("#homeConnWrap").classList.remove("hidden"); await copyText(r.connection, "Ask your AI to write the goal — connection copied"); setView("home"); }
+    else { $("#agentGoal").value = r.goal || ""; $("#agentGoal").dataset.pid = ""; toast("Goal drafted", "ok"); }
+  },
+  "agent-add": async () => { const p = activeProject(S.st); if (!p) { toast("Click Start on Home first", "info"); return; } await run(() => api("POST", "/api/projects/" + p.id + "/agents", { count: Number($("#agentCount").value || 1), separate: $("#agentSeparate").checked }), "Agents updated"); },
+  "agent-run": async () => { const p = activeProject(S.st); if (!p) { toast("Click Start on Home first", "info"); return; } await saveProvider(false); await run(() => api("POST", "/api/projects/" + p.id + "/start"), "Agents running"); },
+  "agent-stop": async () => { const p = activeProject(S.st); if (!p) return; await run(() => api("POST", "/api/projects/" + p.id + "/stop"), "Agents stopped"); },
+  "prov-save": async () => { await saveProvider(true); },
+  "copy-agent": async (el) => {
+    const p = activeProject(S.st); if (!p || !S.st) return;
+    const a = (p.agents || []).find((x) => x.id === el.dataset.id); if (!a) return;
+    const url = (S.st.tunnels && S.st.tunnels.urls && (S.st.tunnels.urls.primary || S.st.tunnels.urls.local)) || "";
+    const text = `OpenPath connection\nURL: ${url}\nProject: ${p.name}\nAgent: ${a.name}\nToken: ${a.token}\nFolder: ${a.root}\n\nGoal:\n${p.goal || "(empty)"}\n\nCall handshake(), then goal(). Talk with say() and inbox(). Do not rewrite goal.md once it exists.\n`;
+    await copyText(text, "Agent connection copied");
+  },
 };
+async function saveProvider(toastOk) {
+  const preset = $("#provPreset").value;
+  const body = { model: $("#provModel").value.trim(), concurrency: Number($("#provConc").value || 4), step_budget: Number($("#provSteps").value || 20) };
+  if (preset === "custom") body.base_url = $("#provBase").value.trim();
+  else body.preset = preset;
+  const key = $("#provKey").value.trim();
+  if (key && !key.startsWith("•")) body.api_key = key;
+  const r = await run(() => api("POST", "/api/config/update", { provider: body }), toastOk ? "API key saved on this PC" : null);
+  if (r) { $("#provKey").value = ""; S.provDirty = false; }
+  return r;
+}
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]"); if (!el) return;
   const f = A[el.dataset.act]; if (!f) return;
@@ -2064,7 +2300,11 @@ document.addEventListener("keydown", (e) => {
 /* ------------------------------------------------------------- boot */
 initCards();
 toggleTerm(LS.get("termOpen", false));
-setView(LS.get("view", "dashboard"));
+if (!LS.get("homeLanded", false)) { LS.set("homeLanded", true); LS.set("view", "home"); }
+$("#advTabs").hidden = !LS.get("advanced", false);
+document.body.classList.add("simple");
+setView(LS.get("view", "home"));
+window.addEventListener("resize", maybeGuide);
 poll();
 setInterval(() => { if (S.view === "studio") renderStudioMeta(); }, 5000);
 </script>

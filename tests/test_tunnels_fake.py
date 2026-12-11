@@ -28,6 +28,8 @@ IS_WIN = os.name == "nt"
 
 FAKE_CF = r'''
 import sys, time
+if len(sys.argv) > 1 and sys.argv[1] == "--version":
+    print("cloudflared version 2026.1.0-fake"); sys.exit(0)
 sys.stderr.write("2026-01-01T00:00:00Z INF Requesting new quick Tunnel on trycloudflare.com...\n")
 sys.stderr.write("2026-01-01T00:00:00Z INF +----------------------------------------------------+\n")
 sys.stderr.write("2026-01-01T00:00:00Z INF |  https://brave-otter-sunset-quiet.trycloudflare.com |\n")
@@ -122,7 +124,11 @@ def main():
               and any("exited with code" in ln for ln in st["tunnels"]["ngrok"]["log_tail"]), st["tunnels"]["ngrok"]["status"])
         pids = [st["tunnels"][n]["pid"] for n in ("cloudflare", "ngrok")]
         rep = ui("POST", "/api/system/crush")["report"]
-        check("crush severed 2 tunnels", rep["tunnels_severed"] == 2, rep["stages"][1])
+        # A Windows .bat tunnel is cmd + python + conhost, so the kill list is longer than 2.
+        # Both providers must be in that list.
+        severed = {item.get("tunnel") for item in rep["stages"][1].get("items", [])}
+        check("crush severed both tunnels", severed >= {"cloudflare", "ngrok"} and rep["tunnels_severed"] >= 2,
+              rep["stages"][1])
         time.sleep(1)
         import psutil  # noqa: E402
         check("tunnel processes are gone", not any(p and psutil.pid_exists(p) and psutil.Process(p).status() != psutil.STATUS_ZOMBIE for p in pids), pids)

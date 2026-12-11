@@ -5,6 +5,16 @@ openpath_config.json.corrupt
 openpath_audit.db
 openpath_audit.db-wal
 openpath_audit.db-shm
+openpath_projects.json
+openpath_projects.json.tmp
+
+# Marketing site (source is committed; build output and secrets are not)
+website/node_modules/
+website/.output/
+website/.wrangler/
+website/.env
+website/.env.local
+website/.env.*.local
 
 # Python
 .venv/
