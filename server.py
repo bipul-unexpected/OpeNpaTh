@@ -78,9 +78,22 @@ except ImportError:  # pragma: no cover
     _MISSING.append("fastapi uvicorn pydantic")
 if _MISSING:  # pragma: no cover
     sys.stderr.write(
-        "\n[OpenPath] Missing Python packages: %s\n"
-        "           Install them with:  pip install -r requirements.txt\n\n" % ", ".join(_MISSING)
+        "\n[OpenPath] Missing Python packages: %s\n" % ", ".join(_MISSING)
     )
+    if getattr(sys, "frozen", False):
+        sys.stderr.write(
+            "           This program was built without those libraries, so a double-click cannot start it.\n"
+            "           From the clone, install them into the same Python you build with, then build again:\n"
+            "             py -3 -m pip install -r requirements.txt\n"
+            "             py -3 packaging/build.py\n\n"
+        )
+        if os.name == "nt":
+            try:
+                input("Press Enter to close this window.")
+            except EOFError:
+                pass
+    else:
+        sys.stderr.write("           Install them with:  pip install -r requirements.txt\n\n")
     sys.exit(1)
 
 try:  # make console output robust on Windows code pages
@@ -5075,6 +5088,25 @@ def _port_free(host: str, port: int) -> bool:
         s.close()
 
 
+def _openpath_at(port: int) -> bool:
+    """True when this port is already an OpenPath dashboard."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/ping", timeout=1.5) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+        return data.get("service") == "openpath"
+    except (OSError, urllib.error.URLError, ValueError, TimeoutError):
+        return False
+
+
+def _hold_frozen_window() -> None:
+    """A double-clicked Windows exe closes its window the moment the process exits."""
+    if getattr(sys, "frozen", False) and os.name == "nt":
+        try:
+            input("\nPress Enter to close this window.")
+        except EOFError:
+            pass
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="OpenPath — local DevOps automation runner & AI workspace gateway")
     ap.add_argument("--host", default=os.environ.get("OPENPATH_HOST", "127.0.0.1"),
@@ -5093,13 +5125,32 @@ def main() -> None:
         args.open = False
     elif getattr(sys, "frozen", False):
         args.open = True
-    NET["host"], NET["port"] = args.host, args.port
     CLI_OVERRIDES.update({"workspace": args.workspace, "mode": args.mode, "tunnel": args.tunnel,
                           "rotate_token": args.rotate_token})
     if not _port_free(args.host, args.port):
-        sys.stderr.write(f"\n[OpenPath] Port {args.port} on {args.host} is already in use. "
-                         f"Stop the other program or run: python server.py --port {args.port + 1}\n\n")
-        sys.exit(2)
+        if _openpath_at(args.port):
+            url = f"http://127.0.0.1:{args.port}"
+            print(f"\n[OpenPath] Already running at {url}")
+            if args.open:
+                webbrowser.open(url)
+            return
+        if getattr(sys, "frozen", False):
+            found = None
+            for candidate in range(args.port + 1, args.port + 21):
+                if _port_free(args.host, candidate):
+                    found = candidate
+                    break
+            if found is None:
+                sys.stderr.write(f"\n[OpenPath] Ports {args.port}–{args.port + 20} are in use.\n")
+                _hold_frozen_window()
+                sys.exit(2)
+            print(f"\n[OpenPath] Port {args.port} is in use. Opening on {found} instead.")
+            args.port = found
+        else:
+            sys.stderr.write(f"\n[OpenPath] Port {args.port} on {args.host} is already in use. "
+                             f"Stop the other program or run: python server.py --port {args.port + 1}\n\n")
+            sys.exit(2)
+    NET["host"], NET["port"] = args.host, args.port
     if args.host not in ("127.0.0.1", "localhost", "::1"):
         print(f"[OpenPath] WARNING: binding to {args.host}. The Bearer API becomes reachable on your network. "
               "The dashboard still only works from this machine.")
@@ -5116,4 +5167,13 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import multiprocessing
+    multiprocessing.freeze_support()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as exc:
+        sys.stderr.write(f"\n[OpenPath] {type(exc).__name__}: {exc}\n")
+        _hold_frozen_window()
+        raise

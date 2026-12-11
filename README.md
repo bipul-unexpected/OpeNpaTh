@@ -558,7 +558,9 @@ py -3 packaging/build.py
 python3 packaging/build.py
 ```
 
-The first run installs PyInstaller if it is missing. The result is `packaging/dist/OpeNpaTh.exe` on Windows, `packaging/dist/OpeNpaTh.app` on macOS, or `packaging/dist/OpeNpaTh` on Linux, plus `packaging/dist/op.exe` on Windows or `packaging/dist/op` on macOS and Linux. A double-clicked app opens the dashboard. `op` stays in the terminal. Config and the audit log are written next to the program (or next to the `.app` on macOS), so rebuilding does not wipe them.
+The first run installs the Python libraries and PyInstaller into the Python you used to start it. Build with that same Python. An exe made by a Python that cannot import fastapi opens and closes, because those libraries were never put inside it.
+
+The result is `packaging/dist/OpeNpaTh.exe` on Windows, `packaging/dist/OpeNpaTh.app` on macOS, or `packaging/dist/OpeNpaTh` on Linux, plus `packaging/dist/op.exe` on Windows or `packaging/dist/op` on macOS and Linux. Double-click `OpeNpaTh.exe` (or the Mac app, or `OpeNpaTh.desktop` on Linux). It opens the dashboard in the browser and leaves a window you can close with Ctrl+C. If the app is already running, the click opens that dashboard instead of failing. Config and the audit log are written next to the program (or next to the `.app` on macOS), so rebuilding does not wipe them.
 
 `start_openpath.bat` and `start_openpath.sh` remain the way to run the dashboard from source without packaging.
 

@@ -30,6 +30,7 @@ build/
 packaging/dist/
 packaging/build/
 packaging/build-cli/
+packaging/*.ico
 
 # Local binaries
 bin/

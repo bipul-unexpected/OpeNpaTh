@@ -8,7 +8,7 @@
 - Full access is an operator switch. The folder fence opens for this account. Disk-wipe commands and OpenPath's own files stay protected.
 - Windows can restart the dashboard as Administrator. macOS and Linux use the account that started the process, or sudo.
 - `packaging/build.py` builds `OpeNpaTh.exe` on Windows, `OpeNpaTh.app` on macOS, and a Linux binary from a clone. Each system builds only its own app.
-- The terminal command is `op` (`op.bat` on Windows, `./op` on macOS and Linux). It covers start, folders, agents, activity, access, settings, crush, git, and audit. The build writes `op` for this computer.
+- A double-clicked `OpeNpaTh.exe` opens the dashboard. The build refuses to package an exe that is missing FastAPI, which is what made a double-click open and close. If port 8000 is already this app, the click opens that dashboard. `op.exe` with no arguments does the same.
 
 ## 1.2.0 — 2026-12-11
 

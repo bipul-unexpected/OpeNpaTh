@@ -29,6 +29,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import webbrowser
 from pathlib import Path
 
 # Keep this in step with VERSION in server.py.
@@ -342,7 +343,10 @@ def print_project_line(row: dict) -> None:
 def cmd_up(args) -> int:
     note = read_note(args.data)
     if note and pid_alive(int(note["pid"])) and looks_like_server(int(note["pid"])):
-        print(f"Already running at http://{note.get('host', '127.0.0.1')}:{note['port']}")
+        url = f"http://{note.get('host', '127.0.0.1')}:{note['port']}"
+        print(f"Already running at {url}")
+        if args.open:
+            webbrowser.open(url)
         return 0
     folder = data_dir(args.data)
     host = args.host or "127.0.0.1"
@@ -1207,6 +1211,17 @@ def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] == "--serve":
         return _serve(argv[1:])
+    # A double-clicked op.exe has no arguments. Start the dashboard instead of
+    # printing the guide and closing the window.
+    if getattr(sys, "frozen", False) and not argv:
+        try:
+            return int(cmd_up(argparse.Namespace(
+                data=None, host="127.0.0.1", port=8000, workspace=None,
+                mode=None, tunnel=None, rotate_token=False, open=True,
+            )) or 0)
+        except CliError as exc:
+            sys.stderr.write(str(exc) + "\n")
+            return 1
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.version:
@@ -1229,4 +1244,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    import multiprocessing
+    multiprocessing.freeze_support()
     sys.exit(main())
