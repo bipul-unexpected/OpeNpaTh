@@ -5107,7 +5107,194 @@ def _hold_frozen_window() -> None:
             pass
 
 
+def _windows_install_layout() -> Tuple[Path, Path, Path, bool]:
+    """Install folder, desktop, Start Menu folder, and whether to register uninstall.
+
+    OPENPATH_INSTALL_DIR keeps an automated check off the real desktop.
+    """
+    override = os.environ.get("OPENPATH_INSTALL_DIR")
+    if override:
+        root = Path(override).expanduser()
+        return root, root / "Desktop", root / "Start Menu", False
+    local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    root = Path(local) / "OpeNpaTh"
+    desktop = _windows_shell_folder("Desktop", Path.home() / "Desktop")
+    programs = _windows_shell_folder(
+        "Programs",
+        Path(os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming"))
+        / "Microsoft" / "Windows" / "Start Menu" / "Programs",
+    )
+    return root, desktop, programs / "OpeNpaTh", True
+
+
+def _windows_shell_folder(value_name: str, fallback: Path) -> Path:
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
+            raw, _ = winreg.QueryValueEx(key, value_name)
+        path = Path(os.path.expandvars(str(raw)))
+        return path if str(path) else fallback
+    except OSError:
+        return fallback
+
+
+def _write_shortcut(lnk: Path, target: str, arguments: str, workdir: str) -> None:
+    lnk.parent.mkdir(parents=True, exist_ok=True)
+    # _ps_quote is defined later in this module; this runs only after import.
+    script = "\n".join([
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut(%s)" % _ps_quote(str(lnk)),
+        "$s.TargetPath=%s" % _ps_quote(target),
+        "$s.Arguments=%s" % _ps_quote(arguments),
+        "$s.WorkingDirectory=%s" % _ps_quote(workdir),
+        "$s.IconLocation=%s" % _ps_quote(target + ",0"),
+        "$s.Description='OpeNpaTh'",
+        "$s.Save()",
+    ])
+    subprocess.run(["powershell", "-NoProfile", "-Command", script], check=False, timeout=30,
+                   capture_output=True, text=True)
+
+
+def _register_uninstall(root: Path, exe: Path) -> None:
+    import winreg
+    key_path = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\OpeNpaTh"
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+        values = {
+            "DisplayName": "OpeNpaTh",
+            "DisplayVersion": VERSION,
+            "Publisher": "OpenPath",
+            "InstallLocation": str(root),
+            "DisplayIcon": str(exe),
+            "UninstallString": '"%s" --uninstall' % exe,
+            "NoModify": 1,
+            "NoRepair": 1,
+        }
+        for name, value in values.items():
+            if isinstance(value, int):
+                winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, value)
+            else:
+                winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
+
+
+def _remove_uninstall_key() -> None:
+    import winreg
+    try:
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\OpeNpaTh")
+    except OSError:
+        pass
+
+
+def install_windows_app(source: Path) -> Path:
+    """Copy the exe into the user account and add the shortcuts other software has."""
+    root, desktop, start_folder, registry = _windows_install_layout()
+    root.mkdir(parents=True, exist_ok=True)
+    installed = root / "OpeNpaTh.exe"
+    shutil.copy2(source, installed)
+    sibling = source.parent / "op.exe"
+    command = root / "op.exe"
+    if sibling.is_file() and sibling.resolve() != command.resolve():
+        shutil.copy2(sibling, command)
+    work = str(root)
+    _write_shortcut(desktop / "OpeNpaTh.lnk", str(installed), "", work)
+    _write_shortcut(start_folder / "OpeNpaTh.lnk", str(installed), "", work)
+    _write_shortcut(start_folder / "Uninstall OpeNpaTh.lnk", str(installed), "--uninstall", work)
+    if command.is_file():
+        _write_shortcut(start_folder / "OpeNpaTh Command.lnk",
+                        os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "cmd.exe"),
+                        '/k "%s" help' % command, work)
+    if registry:
+        _register_uninstall(root, installed)
+    return installed
+
+
+def uninstall_windows_app(yes: bool = False) -> None:
+    root, desktop, start_folder, registry = _windows_install_layout()
+    if not yes:
+        print("This removes OpeNpaTh from this Windows account.")
+        try:
+            typed = input("Type yes to uninstall: ")
+        except EOFError:
+            typed = ""
+        if typed.strip().lower() != "yes":
+            print("Not uninstalled.")
+            return
+    for link in (desktop / "OpeNpaTh.lnk",
+                 start_folder / "OpeNpaTh.lnk",
+                 start_folder / "Uninstall OpeNpaTh.lnk",
+                 start_folder / "OpeNpaTh Command.lnk"):
+        try:
+            link.unlink()
+        except OSError:
+            pass
+    try:
+        start_folder.rmdir()
+    except OSError:
+        pass
+    if registry:
+        _remove_uninstall_key()
+    # The running exe cannot delete its own file. A helper waits, then removes the folder.
+    bat = Path(tempfile.gettempdir()) / "openpath-uninstall.bat"
+    pid = os.getpid()
+    bat.write_text(
+        "@echo off\r\n"
+        ":wait\r\n"
+        'tasklist /FI "PID eq %s" | find "%s" >nul\r\n' % (pid, pid) +
+        "if not errorlevel 1 (\r\n"
+        "  ping 127.0.0.1 -n 2 >nul\r\n"
+        "  goto wait\r\n"
+        ")\r\n"
+        "set N=0\r\n"
+        ":wipe\r\n"
+        "set /a N+=1\r\n"
+        'rmdir /s /q "%s"\r\n' % root +
+        'if exist "%s" if %%N%% lss 20 (\r\n' % root +
+        "  ping 127.0.0.1 -n 2 >nul\r\n"
+        "  goto wipe\r\n"
+        ")\r\n"
+        'del "%~f0"\r\n',
+        encoding="utf-8",
+    )
+    subprocess.Popen(["cmd", "/c", str(bat)], creationflags=0x08000000, close_fds=True)
+    print("OpeNpaTh was removed from the Start Menu, desktop, and installed apps list.")
+
+
+def _maybe_install_windows() -> bool:
+    """A double-click with no arguments installs, then opens the installed copy.
+
+    Returns True when this process should stop because the installed copy took over,
+    or because uninstall finished.
+    """
+    if os.name != "nt" or not getattr(sys, "frozen", False):
+        return False
+    if os.environ.get("OPENPATH_NO_INSTALL"):
+        return False
+    argv = sys.argv[1:]
+    if argv[:1] == ["--uninstall"]:
+        uninstall_windows_app(yes=("--yes" in argv))
+        return True
+    if argv:
+        return False
+    source = Path(sys.executable).resolve()
+    root, _desktop, _start, _registry = _windows_install_layout()
+    installed = (root / "OpeNpaTh.exe").resolve()
+    if os.path.normcase(str(source)) == os.path.normcase(str(installed)):
+        return False
+    print("\nInstalling OpeNpaTh for this Windows account...")
+    try:
+        target = install_windows_app(source)
+    except OSError as exc:
+        sys.stderr.write(f"\n[OpenPath] Could not install: {exc}\n")
+        _hold_frozen_window()
+        sys.exit(1)
+    print(f"Installed to {target.parent}")
+    print("Shortcuts are on the desktop and in the Start Menu.")
+    subprocess.Popen([str(target)], cwd=str(target.parent), creationflags=0x00000210, close_fds=True)
+    return True
+
+
 def main() -> None:
+    if _maybe_install_windows():
+        return
     ap = argparse.ArgumentParser(description="OpenPath — local DevOps automation runner & AI workspace gateway")
     ap.add_argument("--host", default=os.environ.get("OPENPATH_HOST", "127.0.0.1"),
                     help="Bind address (default 127.0.0.1 — tunnels connect locally, keep it that way)")
@@ -5123,7 +5310,7 @@ def main() -> None:
     args = ap.parse_args()
     if args.no_open:
         args.open = False
-    elif getattr(sys, "frozen", False):
+    elif getattr(sys, "frozen", False) and os.environ.get("OPENPATH_NO_OPEN") != "1":
         args.open = True
     CLI_OVERRIDES.update({"workspace": args.workspace, "mode": args.mode, "tunnel": args.tunnel,
                           "rotate_token": args.rotate_token})

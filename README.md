@@ -560,7 +560,9 @@ python3 packaging/build.py
 
 The first run installs the Python libraries and PyInstaller into the Python you used to start it. Build with that same Python. An exe made by a Python that cannot import fastapi opens and closes, because those libraries were never put inside it.
 
-The result is `packaging/dist/OpeNpaTh.exe` on Windows, `packaging/dist/OpeNpaTh.app` on macOS, or `packaging/dist/OpeNpaTh` on Linux, plus `packaging/dist/op.exe` on Windows or `packaging/dist/op` on macOS and Linux. Double-click `OpeNpaTh.exe` (or the Mac app, or `OpeNpaTh.desktop` on Linux). It opens the dashboard in the browser and leaves a window you can close with Ctrl+C. If the app is already running, the click opens that dashboard instead of failing. Config and the audit log are written next to the program (or next to the `.app` on macOS), so rebuilding does not wipe them.
+The result is `packaging/dist/OpeNpaTh.exe` on Windows, `packaging/dist/OpeNpaTh.app` on macOS, or `packaging/dist/OpeNpaTh` on Linux, plus `packaging/dist/op.exe` on Windows or `packaging/dist/op` on macOS and Linux.
+
+On Windows, double-click `OpeNpaTh.exe`. The first click installs it for your account (no administrator password): it copies itself to `%LOCALAPPDATA%\OpeNpaTh`, adds a desktop shortcut, a Start Menu folder, and an entry in Settings → Apps. Then it opens the dashboard. The next click of the shortcut just opens it. If it is already running, the click opens that dashboard. Uninstall from the Start Menu item **Uninstall OpeNpaTh**, or from Settings → Apps. On macOS double-click the app. On Linux double-click `OpeNpaTh.desktop`. Config and the audit log stay in the install folder, so building again does not wipe them.
 
 `start_openpath.bat` and `start_openpath.sh` remain the way to run the dashboard from source without packaging.
 

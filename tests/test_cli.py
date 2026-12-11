@@ -4,8 +4,10 @@ import os
 import re
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
+from pathlib import Path
 from contextlib import redirect_stderr, redirect_stdout
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,6 +35,62 @@ def run(argv):
     with redirect_stdout(out), redirect_stderr(err):
         code = openpath_cli.main(argv)
     return code, out.getvalue(), err.getvalue()
+
+
+def shortcut_fields(lnk):
+    script = (
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut(%s)\n"
+        "Write-Output $s.TargetPath\nWrite-Output $s.Arguments\n"
+    ) % ("'" + str(lnk).replace("'", "''") + "'")
+    done = subprocess.run(
+        ["powershell", "-NoProfile", "-Command", script],
+        capture_output=True, text=True, timeout=30, check=False,
+    )
+    lines = [line.strip() for line in done.stdout.splitlines() if line.strip()]
+    target = lines[0] if lines else ""
+    arguments = lines[1] if len(lines) > 1 else ""
+    return target, arguments
+
+
+def check_windows_install():
+    """Install into a throw-away folder. Does not touch the real desktop or the registry."""
+    install_root = tempfile.mkdtemp(prefix="op-install-")
+    src = tempfile.mkdtemp(prefix="op-install-src-")
+    os.environ["OPENPATH_INSTALL_DIR"] = install_root
+    try:
+        import server as op_server
+        exe = Path(src) / "OpeNpaTh.exe"
+        command = Path(src) / "op.exe"
+        exe.write_bytes(b"MZ-test")
+        command.write_bytes(b"MZ-op")
+        installed = op_server.install_windows_app(exe)
+        root = Path(install_root)
+        check("install copies the program", installed.is_file() and installed.read_bytes() == b"MZ-test", str(installed))
+        check("install copies the command", (installed.parent / "op.exe").read_bytes() == b"MZ-op")
+        desktop = root / "Desktop" / "OpeNpaTh.lnk"
+        start = root / "Start Menu" / "OpeNpaTh.lnk"
+        remove = root / "Start Menu" / "Uninstall OpeNpaTh.lnk"
+        shell = root / "Start Menu" / "OpeNpaTh Command.lnk"
+        check("desktop shortcut", desktop.is_file(), str(desktop))
+        check("start menu shortcut", start.is_file())
+        target, arguments = shortcut_fields(start)
+        check("start menu shortcut opens the installed program",
+              os.path.normcase(target) == os.path.normcase(str(installed)) and arguments == "",
+              repr((target, arguments)))
+        target, arguments = shortcut_fields(remove)
+        check("uninstall shortcut passes --uninstall", arguments == "--uninstall", repr(arguments))
+        target, arguments = shortcut_fields(shell)
+        check("command shortcut opens the installed op.exe",
+              "op.exe" in target.lower() or "op.exe" in arguments.lower(), repr((target, arguments)))
+        _root, _desktop, _start, registry = op_server._windows_install_layout()
+        check("a test install does not write the real uninstall entry", registry is False)
+        op_server.uninstall_windows_app(yes=True)
+        check("uninstall removes the desktop shortcut", not desktop.exists())
+        check("uninstall removes the start menu shortcut", not start.exists())
+    finally:
+        os.environ.pop("OPENPATH_INSTALL_DIR", None)
+        shutil.rmtree(src, ignore_errors=True)
+        shutil.rmtree(install_root, ignore_errors=True)
 
 
 def main():
@@ -158,6 +216,9 @@ def main():
         shutil.rmtree(ws, ignore_errors=True)
         shutil.rmtree(one, ignore_errors=True)
         shutil.rmtree(two, ignore_errors=True)
+
+    if os.name == "nt":
+        check_windows_install()
 
     print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
     return 0 if not FAIL else 1
