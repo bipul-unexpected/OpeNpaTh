@@ -40,7 +40,7 @@ LOCAL_URL = "http://127.0.0.1:8000"
 TOKEN = ""
 # --------------------------------------------------------------------------------------------
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 __all__ = ["OpenPathClient", "OpenPathError"]
 
 # HTTP codes that mean "this tunnel/origin is unreachable" -> safe to try the next URL

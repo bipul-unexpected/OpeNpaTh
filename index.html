@@ -3,36 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OpenPath · Local DevOps Runner &amp; AI Workspace Gateway</title>
+<title>OpeNpaTh</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..500,0..1,0&display=block" rel="stylesheet">
 <style>
 /* =====================================================================
-   OpenPath design system — Apple Liquid Glass × Claude Desktop warm dark
+   OpeNpaTh — cool liquid glass. One accent, system type, no decoration.
    ===================================================================== */
 :root{
-  --bg:#141310; --bg2:#191815; --lowest:#0F0E0B; --low:#1D1B18; --surf:#211F1C; --high:#2B2A27; --highest:#363531; --bright:#3B3935;
-  --glass:rgba(33,31,28,.58); --glass-strong:rgba(27,25,22,.86); --glass-soft:rgba(255,255,255,.03);
-  --border:rgba(255,255,255,.075); --border-hi:rgba(255,255,255,.14); --spec:rgba(255,255,255,.09);
-  --text:#E6E2DC; --muted:#DBC1B9; --dim:#A38C85; --faint:#55433D;
-  --terra:#D97757; --terra-hi:#FFB59E; --terra-bg:rgba(217,119,87,.16); --on-terra:#3a1206;
-  --sage:#86D8A2; --sage-bg:rgba(2,101,58,.30); --ochre:#FEB956; --ochre-bg:rgba(195,134,38,.20);
-  --crimson:#FFB4AB; --crimson-deep:#93000A; --crimson-bg:rgba(147,0,10,.30);
-  --sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; --mono:'JetBrains Mono',ui-monospace,'Cascadia Code',Consolas,monospace; --serif:'Newsreader',Georgia,serif;
-  --r:14px; --r-sm:9px; --r-xs:6px;
-  --blur:blur(28px) saturate(165%);
-  --shadow:0 1px 0 rgba(255,255,255,.05) inset, 0 12px 32px -12px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.25);
+  --bg:#07080a; --bg2:#101114; --lowest:#050506; --low:#16171a; --surf:#1c1d21; --high:#26272c; --highest:#32343a; --bright:#3a3c42;
+  --glass:rgba(28,29,33,.62); --glass-strong:rgba(18,19,22,.82); --glass-soft:rgba(255,255,255,.04);
+  --border:rgba(255,255,255,.10); --border-hi:rgba(255,255,255,.18); --spec:rgba(255,255,255,.16);
+  --text:#f5f5f7; --muted:#c7c7cc; --dim:#8e8e93; --faint:#636366;
+  --terra:#e36a3a; --terra-hi:#ffd0bd; --terra-bg:rgba(227,106,58,.16); --on-terra:#2a120c;
+  --sage:#7ddea0; --sage-bg:rgba(48,160,90,.22); --ochre:#f5c16c; --ochre-bg:rgba(245,193,108,.14);
+  --crimson:#ff8a80; --crimson-deep:#8e1b16; --crimson-bg:rgba(255,69,58,.16);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace;
+  --serif:var(--sans);
+  --r:16px; --r-sm:12px; --r-xs:8px;
+  --blur:blur(40px) saturate(160%);
+  --shadow:0 1px 0 var(--spec) inset, 0 0 0 .5px rgba(255,255,255,.06), 0 18px 50px -20px rgba(0,0,0,.75);
   --term-h:340px;
 }
 *{box-sizing:border-box}
-html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font:13px/1.45 var(--sans);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+html{color-scheme:dark}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
 body{min-height:100vh;overflow-x:hidden}
-body::before,body::after{content:"";position:fixed;pointer-events:none;z-index:0;border-radius:50%;filter:blur(90px)}
-body::before{width:720px;height:520px;top:-180px;right:6%;background:radial-gradient(circle,rgba(217,119,87,.20),transparent 68%)}
-body::after{width:640px;height:520px;bottom:-200px;left:-120px;background:radial-gradient(circle,rgba(134,216,162,.12),transparent 68%)}
-::selection{background:rgba(217,119,87,.45);color:#fff}
+body::before{content:"";position:fixed;inset:0 0 auto 0;height:460px;pointer-events:none;z-index:0;
+  background:radial-gradient(70% 80% at 50% -20%, rgba(255,255,255,.07), transparent 62%)}
+body::after{content:none}
+::selection{background:rgba(227,106,58,.45);color:#fff}
+:focus{outline:none}
+:focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:2px}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.09);border-radius:8px}::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.16)}::-webkit-scrollbar-track{background:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
@@ -47,14 +51,14 @@ code,.mono{font-family:var(--mono)}
 .caps{font:600 10px/12px var(--mono);letter-spacing:.07em;text-transform:uppercase}
 
 /* ------------------------------------------------------------- top bar */
-#topbar{position:fixed;top:0;left:0;right:0;z-index:60;background:rgba(15,14,11,.78);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border-bottom:1px solid var(--border);box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#topbar{position:sticky;top:0;z-index:60;background:rgba(12,12,14,.72);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border-bottom:1px solid var(--border);box-shadow:0 1px 0 rgba(255,255,255,.06) inset}
 .tb-row{display:flex;align-items:center;gap:10px;padding:0 18px}
-.tb-main{height:58px}
-.tb-sub{height:44px;border-top:1px solid rgba(255,255,255,.04)}
-.brand{display:flex;align-items:center;gap:9px;flex-shrink:0}
-.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(145deg,#e48a6b,#c4613f);display:grid;place-items:center;color:#3a1206;font:700 13px var(--sans);box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 3px 10px rgba(217,119,87,.35)}
-.brand-name{font:500 22px/1 var(--serif);letter-spacing:-.01em}
-.ver{margin-left:8px;padding:2px 6px;border-radius:5px;background:var(--high);color:var(--muted);font:600 10px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.tb-main{height:52px}
+.tb-sub{height:40px;border-top:1px solid rgba(255,255,255,.05);overflow-x:auto}
+.brand{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.mark{width:28px;height:28px;border-radius:8px;display:block;box-shadow:0 1px 0 rgba(255,255,255,.28) inset, 0 8px 16px rgba(0,0,0,.35)}
+.brand-name{font:600 15px/1 var(--sans);letter-spacing:-.02em}
+.ver{margin-left:2px;color:var(--faint);font:500 11px var(--sans);letter-spacing:0}
 .vsep{width:1px;height:20px;background:var(--highest);margin:0 4px}
 .pill{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid var(--border);font:12px var(--mono);color:var(--muted);transition:.2s;max-width:420px;white-space:nowrap}
 .pill:hover{background:rgba(255,255,255,.07);border-color:var(--border-hi);color:var(--text)}
@@ -69,11 +73,11 @@ code,.mono{font-family:var(--mono)}
 .seg button.active{background:var(--high);color:var(--terra-hi);box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 2px 6px rgba(0,0,0,.3)}
 .seg button.active[data-mode="FULL_AUTO"]{color:var(--ochre)}
 .seg button.active[data-mode="MANUAL_APPROVAL"]{color:var(--sage)}
-.crush{display:flex;flex-direction:column;align-items:flex-start;padding:6px 12px;border-radius:10px;background:linear-gradient(180deg,#a3000c,#7e0009);border:1px solid rgba(255,180,171,.25);box-shadow:0 4px 16px rgba(147,0,10,.45),0 1px 0 rgba(255,255,255,.12) inset;transition:.15s;flex-shrink:0}
-.crush:hover{filter:brightness(1.12)}.crush:active{transform:scale(.98)}
-.crush .l1{display:flex;align-items:center;gap:6px;font:700 11px var(--mono);letter-spacing:.07em;color:var(--crimson)}
-.crush .l1 .k{font-weight:500;opacity:.75;letter-spacing:0}
-.crush .l2{font:600 9px var(--mono);letter-spacing:.04em;color:rgba(255,218,214,.65);padding-left:24px;text-transform:uppercase}
+.crush{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:999px;background:rgba(255,69,58,.12);border:1px solid rgba(255,69,58,.32);color:#ff8a80;flex-shrink:0;transition:.15s}
+.crush:hover{background:rgba(255,69,58,.2)}
+.crush:active{transform:scale(.98)}
+.crush .l1{display:flex;align-items:center;gap:6px;font:600 12.5px/1 var(--sans);letter-spacing:-.01em;color:inherit}
+.crush .l2{display:none}
 .tabs{display:flex;gap:2px;height:100%}
 .tabs button{position:relative;padding:0 13px;height:100%;color:var(--dim);font:500 13px var(--sans);display:flex;align-items:center;gap:6px;transition:.15s}
 .tabs button:hover{color:var(--text)}
@@ -90,7 +94,7 @@ code,.mono{font-family:var(--mono)}
 .chip.crimson{background:var(--crimson-bg);border-color:rgba(255,180,171,.25);color:var(--crimson)}
 
 /* ------------------------------------------------------------- banners & layout */
-#app{position:relative;z-index:1;padding:118px 18px 30px;max-width:1720px;margin:0 auto}
+#app{position:relative;z-index:1;padding:18px 22px 36px;max-width:1720px;margin:0 auto}
 body.with-term #app{padding-bottom:calc(var(--term-h) + 30px)}
 body.with-term.term-collapsed #app{padding-bottom:70px}
 .banner{position:relative;z-index:2;margin:0 0 12px;padding:10px 14px;border-radius:var(--r-sm);display:flex;align-items:center;gap:10px;font-size:13px}
@@ -100,14 +104,24 @@ body.with-term.term-collapsed #app{padding-bottom:70px}
 .view.active{display:block}
 @keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:4px 2px 16px;flex-wrap:wrap}
-.page-head h1{margin:0;font:400 28px/1.15 var(--serif);letter-spacing:-.015em}
+.page-head h1{margin:0;font:600 28px/1.15 var(--sans);letter-spacing:-.03em}
 .page-head p{margin:4px 0 0;color:var(--dim)}
 .eyebrow{display:flex;align-items:center;gap:6px;color:var(--terra-hi);margin-bottom:6px}
 .grid-dash{display:grid;grid-template-columns:minmax(300px,1fr) minmax(380px,1.45fr) minmax(320px,1.1fr);gap:14px;align-items:start}
 .col{display:flex;flex-direction:column;gap:14px;min-width:0}
 @media (max-width:1280px){.grid-dash{grid-template-columns:1fr 1fr}.grid-dash .col:nth-child(3){grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}}
 @media (max-width:900px){.grid-dash,.grid-dash .col:nth-child(3){grid-template-columns:1fr;display:flex}.tb-sub .chips{display:none}.pill{max-width:200px}.crush .l2{display:none}}
-@media (max-width:720px){.seg button{padding:5px 7px;font-size:11px}.brand-name{display:none}}
+@media (max-width:720px){
+  #app{padding:12px 12px 28px}
+  .tb-main{height:auto;min-height:52px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+  .tabs button{padding:0 10px}
+  .seg button{padding:5px 7px;font-size:11px}
+  .pill{max-width:42vw}
+  .home-actions{flex-direction:column;align-items:stretch}
+  .home-actions .btn,.start-btn{width:100%}
+  .sheet{padding:14px}
+  .page-head h1{font-size:24px}
+}
 
 /* ------------------------------------------------------------- cards (collapsible) */
 .card{position:relative;border-radius:var(--r);background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--border);box-shadow:var(--shadow);min-width:0}
@@ -140,8 +154,8 @@ body.with-term.term-collapsed #app{padding-bottom:70px}
 .btn:hover{background:var(--bright);border-color:var(--border-hi)}
 .btn:active{transform:scale(.98)}
 .btn:disabled{opacity:.45;pointer-events:none}
-.btn.primary{background:linear-gradient(180deg,#e0835f,#cf6b49);border-color:rgba(255,181,158,.35);color:var(--on-terra);font-weight:600;box-shadow:0 3px 12px rgba(217,119,87,.28),0 1px 0 rgba(255,255,255,.2) inset}
-.btn.primary:hover{filter:brightness(1.07)}
+.btn.primary{background:#e36a3a;border-color:transparent;color:#2a120c;font-weight:600;box-shadow:0 1px 0 rgba(255,255,255,.28) inset, 0 8px 20px rgba(227,106,58,.22)}
+.btn.primary:hover{filter:brightness(1.06)}
 .btn.sage{background:var(--sage-bg);border-color:rgba(134,216,162,.3);color:var(--sage)}
 .btn.danger{background:var(--crimson-bg);border-color:rgba(255,180,171,.3);color:var(--crimson)}
 .btn.danger:hover{background:rgba(147,0,10,.5)}
@@ -274,7 +288,7 @@ pre.code{margin:0;padding:12px;border-radius:9px;background:#0e0d0b;border:1px s
 .modal.sm{max-width:440px}.modal.md{max-width:720px}.modal.lg{max-width:940px}.modal.xl{max-width:1180px}
 .m-head{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 14px;border-bottom:1px solid var(--border)}
 .m-head .m-ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid var(--border);flex-shrink:0}
-.m-head h2{margin:0;font:500 20px/1.2 var(--serif);letter-spacing:-.01em}
+.m-head h2{margin:0;font:600 18px/1.2 var(--sans);letter-spacing:-.02em}
 .m-head p{margin:3px 0 0;color:var(--dim);font-size:12.5px}
 .m-x{margin-left:auto}
 .m-body{padding:16px 20px;overflow:auto;display:flex;flex-direction:column;gap:14px}
@@ -294,7 +308,7 @@ pre.code{margin:0;padding:12px;border-radius:9px;background:#0e0d0b;border:1px s
 .crush-top{height:4px;background:linear-gradient(90deg,var(--crimson-deep),var(--terra),var(--crimson-deep));border-radius:18px 18px 0 0}
 .tele{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tele .tc{padding:12px 14px;border-radius:11px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.04)}
-.tele .tv{font:500 22px var(--serif);margin:4px 0 2px}
+.tele .tv{font:600 22px/1.1 var(--sans);letter-spacing:-.03em;margin:4px 0 2px}
 /* browser */
 .browser{border-radius:10px;background:rgba(0,0,0,.3);border:1px solid var(--border);overflow:hidden}
 .br-bar{display:flex;align-items:center;gap:6px;padding:7px 8px;border-bottom:1px solid var(--border);flex-wrap:wrap}
@@ -347,33 +361,52 @@ body.with-term.term-collapsed .toasts{bottom:58px}
 .flex{display:flex;align-items:center;gap:8px}.flex.wrap{flex-wrap:wrap}.flex.between{justify-content:space-between}.col-gap{display:flex;flex-direction:column;gap:10px}
 .mt0{margin-top:0}.w100{width:100%}
 .bar{height:6px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}.bar>i{display:block;height:100%;border-radius:6px;background:var(--ochre)}
-.home-wrap{max-width:740px;margin:28px auto 56px;display:flex;flex-direction:column;gap:14px}
-.home-wrap h1{margin:0;font:500 46px/1.05 var(--serif);letter-spacing:-.03em}
+.home-wrap{max-width:680px;margin:18px auto 64px;display:flex;flex-direction:column;gap:18px}
+.home-lead h1{margin:0;font:600 34px/1.05 var(--sans);letter-spacing:-.035em}
+.home-lead p{margin:6px 0 0;color:var(--dim);font-size:15px}
+.sheet{position:relative;padding:18px;border-radius:22px;background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--border);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:14px}
+.sheet::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.07),transparent 28%)}
+.sheet h2{margin:0;font:600 13px/1 var(--sans);letter-spacing:-.01em;color:var(--muted)}
 .home-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.home-row .grow{flex:1;min-width:180px}
-.start-btn{height:58px;border-radius:16px;font-size:18px}
+.home-row .grow{flex:1;min-width:0}
+.folder-list{display:flex;flex-direction:column;gap:8px}
+.folder-list .lbl{width:64px;flex:none;color:var(--dim);font-size:12px}
+.home-meta{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.home-meta .count{width:76px}
+.check{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;cursor:pointer}
+.start-btn{height:48px;border-radius:14px;font-size:16px;letter-spacing:-.02em;padding:0 22px}
+.home-actions{display:flex;gap:8px;align-items:center}
+.home-actions .ghost{height:48px;padding:0 16px;color:var(--dim)}
 .feed{display:flex;flex-direction:column;gap:6px;max-height:380px;overflow:auto}
-.feed .row{display:grid;grid-template-columns:78px minmax(90px,140px) 1fr;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.04);font-size:12.5px}
-.agent-wrap{display:flex;flex-direction:column;gap:14px}
-.lane-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:14px}
-.lane-card{padding:12px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.05);display:flex;flex-direction:column;gap:6px}
+.feed .row{display:grid;grid-template-columns:72px 120px 1fr;gap:10px;align-items:baseline;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.05);font-size:13px}
+.feed .row span:last-child{min-width:0;overflow-wrap:anywhere}
+.agent-wrap{display:flex;flex-direction:column;gap:16px}
+.lane-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:16px}
+.lane-card{position:relative;padding:14px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);box-shadow:0 1px 0 rgba(255,255,255,.08) inset;display:flex;flex-direction:column;gap:8px}
+.lane-card.on{border-color:rgba(227,106,58,.5)}
+.proj-chip{height:30px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--muted);font:500 12.5px var(--sans)}
+.proj-chip.on{background:rgba(255,255,255,.1);color:var(--text);border-color:var(--border-hi)}
+#homeConnection{max-height:220px}
 #advTabs{display:contents}
 #advTabs[hidden]{display:none!important}
-.guide-bubble{position:fixed;z-index:450;pointer-events:none;background:var(--terra);color:#2a120c;font-weight:700;padding:8px 14px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:bob 1s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-8px)}}
-body.simple #modeSeg,body.simple #expandAllBtn,body.simple .crush .l2{display:none}
-@media(max-width:900px){.lane-grid{grid-template-columns:1fr}.feed .row{grid-template-columns:1fr}.home-wrap h1{font-size:34px}}
+.guide-bubble{position:fixed;z-index:450;pointer-events:none;padding:7px 12px;border-radius:12px;background:rgba(28,29,33,.8);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--border-hi);box-shadow:var(--shadow);color:var(--text);font:600 12.5px var(--sans);letter-spacing:-.01em}
+.guide-bubble::after{content:"";position:absolute;left:18px;bottom:-5px;width:8px;height:8px;background:rgba(28,29,33,.9);border-right:1px solid var(--border-hi);border-bottom:1px solid var(--border-hi);transform:rotate(45deg)}
+.guide-bubble.side::after{left:-5px;bottom:auto;top:12px;border:0;border-left:1px solid var(--border-hi);border-bottom:1px solid var(--border-hi)}
+body.simple #modeSeg,body.simple #expandAllBtn,body.simple .tb-sub .chips,body.simple .tb-sub>.help,body.simple .tb-main>.help{display:none}
+body.on-home .crush{display:none}
+@media (prefers-reduced-motion:reduce){.view,.dot.on,.spin,.guide-bubble,.toast{animation:none!important}}
+@media(max-width:900px){.lane-grid{grid-template-columns:1fr}.feed .row{grid-template-columns:1fr}.home-lead h1{font-size:28px}.home-wrap{margin-top:8px}}
 </style>
 </head>
-<body class="with-term term-collapsed">
+<body class="with-term term-collapsed simple on-home">
 
 <!-- =================================================================== TOP BAR -->
 <header id="topbar">
   <div class="tb-row tb-main">
     <div class="brand">
-      <div ><img height="40" src="./design/OpeNpaTh.png" alt=""></div>
+      <img class="mark" src="/design/OpeNpaTh.png" alt="" width="28" height="28">
       <span class="brand-name">OpeNpaTh</span>
-      
+      <span class="ver">__OPENPATH_VERSION__</span>
     </div>
     <div class="vsep"></div>
     <button class="pill" id="agentPill" data-act="open-connect" title="Remote AI sessions"><span class="dot" id="agentDot"></span><span id="agentText">No AI connected</span></button>
@@ -387,9 +420,8 @@ body.simple #modeSeg,body.simple #expandAllBtn,body.simple .crush .l2{display:no
       <button data-mode="MANUAL_APPROVAL" title="Ask before every change">Strict Approval</button>
     </div>
     <span class="help" tabindex="0" data-help="mode">?</span>
-    <button class="crush" id="crushBtn" data-act="crush">
-      <span class="l1"><span class="ms sm fill">emergency_home</span>MASTER STOP &amp; CRUSH <span class="k">(Ctrl+Shift+K)</span></span>
-      <span class="l2">Kill Processes · Cut Tunnels · Revoke Key</span>
+    <button class="crush" id="crushBtn" data-act="crush" title="Stop everything. Closes tunnels, ends processes, and revokes the token. Ctrl+Shift+K">
+      <span class="l1">Stop</span>
     </button>
     <span class="help" tabindex="0" data-help="crush">?</span>
   </div>
@@ -415,7 +447,7 @@ body.simple #modeSeg,body.simple #expandAllBtn,body.simple .crush .l2{display:no
 <main id="app">
   <div class="banner lock hidden" id="lockBanner">
     <span class="ms fill">gpp_bad</span>
-    <div class="grow"><b>LOCKDOWN ACTIVE.</b> <span id="lockBannerText">MASTER STOP &amp; CRUSH executed. Every remote AI request is rejected and the workspace is read-only.</span></div>
+    <div class="grow"><b>Stopped.</b> <span id="lockBannerText">Remote requests are rejected and the folder is read-only until you rearm.</span></div>
     <button class="btn sm ghost" data-act="show-crush-report">View report</button>
     <button class="btn sm primary" data-act="rearm"><span class="ms sm">vpn_key</span>Generate New Token &amp; Rearm</button>
   </div>
@@ -424,35 +456,56 @@ body.simple #modeSeg,body.simple #expandAllBtn,body.simple .crush .l2{display:no
   <!-- ================================================================= HOME -->
   <section class="view active" id="view-home">
     <div class="home-wrap">
-      <div>
+      <header class="home-lead">
         <h1>Start</h1>
-        <p class="hint">One click. Full Autonomous. The agents stay inside the folder you pick.</p>
+        <p id="homeLead">Agents stay inside the folders below.</p>
+      </header>
+      <div class="sheet">
+        <label class="field">
+          <span class="lbl">Folder</span>
+          <div class="home-row">
+            <input class="input grow" id="homeFolder" spellcheck="false" autocomplete="off" placeholder="Project folder">
+            <button class="btn" type="button" data-act="home-browse" title="Opens this computer's folder window">Browse</button>
+          </div>
+        </label>
+        <label class="field">
+          <span class="lbl">Goal</span>
+          <textarea class="input" id="homeGoal" rows="3" placeholder="What should they do? Leave this empty and an AI can write it."></textarea>
+        </label>
+        <div class="home-meta">
+          <label class="field" style="width:88px">
+            <span class="lbl">Agents</span>
+            <input class="input" id="homeCount" type="number" min="1" max="100" value="1">
+          </label>
+          <label class="check"><span class="switch"><input type="checkbox" id="homeSeparate"><span class="sl"></span></span>One folder each</label>
+          <label class="check"><span class="switch"><input type="checkbox" id="homeRun"><span class="sl"></span></span>Run on this PC</label>
+          <label class="check"><span class="switch"><input type="checkbox" id="homeFull"><span class="sl"></span></span>Full access</label>
+        </div>
+        <div class="folder-list hidden" id="homeAgentFolders"></div>
+        <div class="home-actions">
+          <button class="btn primary start-btn" id="startBtn" type="button" data-act="home-start">Start</button>
+          <button class="btn ghost" id="stopBtn" type="button" data-act="crush">Stop</button>
+        </div>
+        <p class="hint" id="homeKeyLine">Checking this computer…</p>
+        <div class="home-row">
+          <p class="hint grow" id="homeAdminLine"></p>
+          <button class="btn" type="button" id="elevateBtn" data-act="elevate">Run as Administrator</button>
+        </div>
       </div>
-      <div class="home-row">
-        <div class="input-ic grow"><span class="ms">folder</span><input class="input" id="homeFolder" spellcheck="false" placeholder="Project folder"></div>
-        <button class="btn" data-act="home-browse"><span class="ms sm">folder_open</span>Folder</button>
-      </div>
-      <textarea class="input" id="homeGoal" rows="3" placeholder="What should they do? Leave this empty and an AI can write the goal."></textarea>
-      <div class="home-row">
-        <label class="hint">Agents <input class="input" id="homeCount" type="number" min="1" max="100" value="1" style="width:84px;height:36px"></label>
-        <label class="hint"><input type="checkbox" id="homeSeparate"> Separate folder for each agent</label>
-        <label class="hint"><input type="checkbox" id="homeRun"> Also run on this PC if an API key is saved</label>
-      </div>
-      <div class="home-row">
-        <button class="btn primary start-btn grow" id="startBtn" data-act="home-start"><span class="ms">play_arrow</span>Start</button>
-        <button class="btn start-btn" id="stopBtn" data-act="crush"><span class="ms crimson">stop_circle</span>Stop</button>
-      </div>
-      <p class="hint" id="homeKeyLine">Checking…</p>
-      <div id="homeConnWrap" class="hidden">
-        <div class="sub-title"><span class="caps">One connection</span></div>
+      <div class="sheet hidden" id="homeConnWrap">
+        <h2>Connection</h2>
         <pre class="code" id="homeConnection"></pre>
-        <button class="btn primary" id="homeCopy" data-act="home-copy"><span class="ms sm">content_copy</span>Copy connection</button>
+        <div><button class="btn primary" id="homeCopy" type="button" data-act="home-copy">Copy</button></div>
       </div>
-      <div>
-        <div class="sub-title"><span class="caps">Steps</span></div>
-        <div class="feed" id="homeFeed"><div class="empty">Steps show up here as soon as an agent works.</div></div>
+      <div class="sheet">
+        <h2>Activity</h2>
+        <div class="home-row" id="homeFeedFilters"></div>
+        <div class="feed" id="homeFeed"><div class="empty">Nothing yet. Steps appear here as agents work.</div></div>
       </div>
-      <div class="home-row" id="homeProjects"></div>
+      <div class="sheet">
+        <h2>Projects</h2>
+        <div class="home-row" id="homeProjects"><span class="hint">No project yet. Start creates the first one.</span></div>
+      </div>
     </div>
   </section>
 
@@ -460,9 +513,8 @@ body.simple #modeSeg,body.simple #expandAllBtn,body.simple .crush .l2{display:no
   <section class="view" id="view-agent">
     <div class="page-head">
       <div>
-        <div class="eyebrow"><span class="ms sm">groups</span><span class="caps">Agent</span></div>
         <h1>Agents</h1>
-        <p>One goal. Many agents. They can share a folder or each take their own, and they talk to each other.</p>
+        <p>One goal. They can share a folder or each keep their own, and they talk to each other.</p>
       </div>
     </div>
     <div class="agent-wrap">
@@ -477,10 +529,11 @@ body.simple #modeSeg,body.simple #expandAllBtn,body.simple .crush .l2{display:no
           </div>
           <input class="input" id="agentHint" placeholder="Hint for the AI, if you want one">
           <div class="home-row">
-            <label class="hint">Agents <input class="input" id="agentCount" type="number" min="1" max="100" value="1" style="width:84px;height:36px"></label>
+            <label class="hint">Agents <input class="input" id="agentCount" type="number" min="1" max="100" value="1" style="width:76px"></label>
             <label class="hint"><input type="checkbox" id="agentSeparate"> Separate folder for each</label>
             <button class="btn" data-act="agent-add">Add agents</button>
           </div>
+          <div class="folder-list hidden" id="agentFolderList"></div>
           <div id="agentLanes" class="col-gap"></div>
         </div>
         <div class="col">
@@ -492,8 +545,8 @@ body.simple #modeSeg,body.simple #expandAllBtn,body.simple .crush .l2{display:no
               <input class="input" id="provModel" placeholder="model" spellcheck="false">
               <input class="input" id="provKey" type="password" placeholder="API key — stays on this PC" autocomplete="off">
               <div class="home-row">
-                <label class="hint">At once <input class="input" id="provConc" type="number" min="1" max="20" value="4" style="width:72px;height:36px"></label>
-                <label class="hint">Steps <input class="input" id="provSteps" type="number" min="1" max="100" value="20" style="width:72px;height:36px"></label>
+                <label class="hint">At once <input class="input" id="provConc" type="number" min="1" max="20" value="4" style="width:72px"></label>
+                <label class="hint">Steps <input class="input" id="provSteps" type="number" min="1" max="100" value="20" style="width:72px"></label>
               </div>
               <div class="home-row">
                 <button class="btn" data-act="prov-save">Save key</button>
@@ -503,6 +556,11 @@ body.simple #modeSeg,body.simple #expandAllBtn,body.simple .crush .l2{display:no
               <p class="hint">The key is stored in openpath_config.json on this computer. It is not copied into the connection or into goal.md.</p>
             </div></div></div>
           </article>
+          <div>
+            <div class="sub-title"><span class="caps">Activity</span></div>
+            <div class="home-row" id="agentFeedFilters"></div>
+            <div class="feed" id="agentActivity"><div class="empty">Nothing yet.</div></div>
+          </div>
           <div>
             <div class="sub-title"><span class="caps">Messages</span></div>
             <div class="feed" id="agentBoard"><div class="empty">Agents post here.</div></div>
@@ -860,6 +918,8 @@ body.simple #modeSeg,body.simple #expandAllBtn,body.simple .crush .l2{display:no
               <span class="hint" id="cfg-workspace-hint"></span></div>
             <label class="row-toggle sub"><div class="rt-text"><span class="rt-title"><span class="ms sm ochre">lock</span>Lock workspace (read-only) <span class="help" tabindex="0" data-help="lock">?</span></span><span class="rt-desc">AI can still read; writes, deletes and commands are refused</span></div><span class="switch"><input type="checkbox" id="cfg-workspace_locked" data-cfg><span class="sl"></span></span></label>
             <label class="row-toggle sub"><div class="rt-text"><span class="rt-title"><span class="ms sm crimson">shield</span>Strict path escape prevention (commands) <span class="help" tabindex="0" data-help="path_guard">?</span></span><span class="rt-desc">Block commands referencing ../ escapes, other drives or absolute paths outside the jail</span></div><span class="switch"><input type="checkbox" id="cfg-strict_path_guard" data-cfg><span class="sl"></span></span></label>
+            <label class="row-toggle sub"><div class="rt-text"><span class="rt-title">Full access <span class="help" tabindex="0" data-help="full_access">?</span></span><span class="rt-desc">No folder fence. Read, write and commands anywhere this account can reach. Disk-wipe commands stay blocked. OpenPath's own token file stays protected.</span></div><span class="switch"><input type="checkbox" id="cfg-access"><span class="sl"></span></span></label>
+            <div><button class="btn sm" type="button" data-act="elevate">Run as Administrator</button></div>
             <div class="field"><div class="flex between"><label class="caps lbl">Hardcoded command blacklist (unbypassable)</label><span class="caps crimson">rejection: immediate 403</span></div><div class="tags" id="cfg-hard"></div></div>
             <div class="field"><div class="flex between"><label class="caps lbl">Custom blocked patterns <span class="help" tabindex="0" data-help="custom_blacklist">?</span></label></div><div class="tags" data-tags="custom_blacklist" id="cfg-custom_blacklist"></div><span class="hint">Case-insensitive substring match, e.g. <code>git push --force</code>, <code>npm publish</code>, <code>curl | sh</code>.</span></div>
             <div class="field"><div class="flex between"><label class="caps lbl">Custom protected file patterns (masked from AI) <span class="help" tabindex="0" data-help="protected">?</span></label></div><div class="tags" data-tags="protected_patterns" id="cfg-protected_patterns"></div></div>
@@ -1027,7 +1087,7 @@ body.simple #modeSeg,body.simple #expandAllBtn,body.simple .crush .l2{display:no
       <div class="input-ic"><span class="ms terra">folder</span><input class="input" id="wsInput" placeholder="D:\Projects\AI_Workspace  or  /home/me/projects/app" spellcheck="false"></div>
       <div id="wsValid" class="hint"></div></div>
     <div class="browser">
-      <div class="br-bar"><button class="btn xs" data-act="br-up" data-br="ws"><span class="ms xs">arrow_upward</span>Up</button><button class="btn xs" data-act="br-home" data-br="ws"><span class="ms xs">home</span>Home</button><span id="wsDrives" class="flex"></span><span class="br-path" id="wsBrPath"></span><button class="btn xs sage" data-act="br-use" data-br="ws">Use this folder</button></div>
+      <div class="br-bar"><button class="btn xs" data-act="br-up" data-br="ws"><span class="ms xs">arrow_upward</span>Up</button><button class="btn xs" data-act="br-home" data-br="ws"><span class="ms xs">home</span>Home</button><button class="btn xs" type="button" data-act="ws-native">File Explorer</button><span id="wsDrives" class="flex"></span><span class="br-path" id="wsBrPath"></span><button class="btn xs sage" data-act="br-use" data-br="ws">Use this folder</button></div>
       <div class="br-list" id="wsBrList"></div>
     </div>
     <div class="note info"><b>How the Path Jail protects you:</b> every path the AI sends is resolved with <code>realpath()</code> and must stay inside this folder. <code>../</code> tricks, absolute paths elsewhere (<code>C:\Windows</code>, <code>/etc</code>), symlink escapes, OpenPath's own files and your protected patterns are refused with HTTP 403 and logged. Drive roots and system folders can't be chosen.</div>
@@ -1174,6 +1234,7 @@ const S = {
   viewerPid: null, viewerTimer: null, crushReport: null, crushing: false, offline: false, first: true,
   autoPopup: LS.get("autoPopup", true), miniTs: 0, auditTs: 0, tnSig: { cloudflare: "", ngrok: "" }, tokenShown: {},
   confirmDone: null, lastPendingCount: 0, shellSig: "",
+  focusAgent: "all", accessPending: false,
 };
 
 /* ------------------------------------------------------------- helpers */
@@ -1235,7 +1296,8 @@ const dotCls = (s) => ({ online: "on", starting: "warn", reconnecting: "warn", e
 const HELP = {
   agent: ["Connected AI", "Shows which remote AI (Claude, Grok, ChatGPT, your script…) is talking to OpenPath right now, and how recently it made a request.", "Click it to open the Connect AI wizard. Agents identify themselves with the X-OpenPath-Agent header; they disappear when you rotate the token."],
   workspace: ["Workspace folder", "The ONE folder on your computer the AI is allowed to work in — like giving someone the key to a single room instead of the whole house.", "Click to change the folder or lock it. Pick a project folder, never your whole drive."],
-  jail: ["Path Jail", "A safety fence around your workspace. Every file path the AI sends is turned into its real location and must stay inside the folder, so tricks like ../../Windows or symlinks are refused.", "Nothing to configure — it's always on for file operations. Blocked attempts appear in Activity as BLOCKED with a 403."],
+  jail: ["Path Jail", "A safety fence around your workspace. Every file path the AI sends is turned into its real location and must stay inside the folder, so tricks like ../../Windows or symlinks are refused.", "It is on while Full access is off. Turn Full access on yourself and paths outside the folder are allowed. OpenPath's own files stay protected either way. Blocked attempts appear in Activity as BLOCKED with a 403."],
+  full_access: ["Full access", "The folder fence comes down. Agents can read and change any folder this OpenPath process can reach, including paths outside the project.", "Disk-wipe commands stay blocked. Drive roots and system folders such as Windows and Program Files cannot be the target themselves. If a folder says access denied, use Run as Administrator on Windows, or start with sudo on macOS and Linux."],
   permissions: ["Granular permissions", "Five light switches that decide what kinds of actions the AI may do at all: read, write, patch, delete and run commands.", "Switch one off and that action is refused everywhere (even in Full Autonomous). Changes save instantly."],
   perm_read: ["Read & tree", "Lets the AI open files and look at folder listings — like letting someone read your notes.", "Keep on for almost every task. Protected files (id_rsa, *.pem…) stay hidden even when this is on."],
   perm_write: ["Create & write", "Lets the AI create new files or replace whole files, and scaffold many files at once (batch).", "Turn off for audit-only sessions. In Strict Approval every write still shows you a diff first."],
@@ -1390,18 +1452,141 @@ function placeGuide(el, text) {
   g.textContent = text;
   g.classList.remove("hidden");
   const r = el.getBoundingClientRect();
-  g.style.left = Math.max(16, Math.min(r.left, window.innerWidth - 220)) + "px";
-  g.style.top = Math.max(12, r.top - 46) + "px";
+  let left = r.right + 12;
+  let top = r.top;
+  g.classList.add("side");
+  if (left + 148 > window.innerWidth - 12) {
+    left = Math.max(12, r.left);
+    top = r.bottom + 8;
+    g.classList.remove("side");
+  }
+  g.style.left = left + "px";
+  g.style.top = top + "px";
 }
 function maybeGuide() {
   if (LS.get("guideDone") || (S.view !== "home" && S.view !== "agent")) { const g = $("#guide"); if (g) g.classList.add("hidden"); return; }
-  if (S.guideStep === "copy") placeGuide($("#homeCopy"), "Paste this into your AI");
-  else placeGuide($("#startBtn"), "Click Start");
+  if (S.guideStep === "copy") placeGuide($("#homeCopy"), "Copy this");
+  else placeGuide($(".home-lead h1"), "Press Start");
 }
 function renderFeed(el, steps, empty) {
   if (!el) return;
   if (!steps.length) { setHTML(el, `<div class="empty">${esc(empty)}</div>`); return; }
   setHTML(el, steps.slice().reverse().map((s) => `<div class="row"><span class="mono dim">${esc(tstr(s.ts))}</span><b>${esc(s.agent)}</b><span>${esc(s.text)}</span></div>`).join(""));
+}
+function visibleSteps(proj) {
+  const steps = (proj && proj.steps) || [];
+  const id = S.focusAgent || "all";
+  if (id === "all") return steps;
+  const ag = ((proj && proj.agents) || []).find((a) => a.id === id);
+  if (!ag) return steps;
+  return steps.filter((s) => (s.agent_id && s.agent_id === ag.id) || s.agent === ag.name);
+}
+function renderFeedFilters(el, proj) {
+  if (!el) return;
+  const agents = (proj && proj.agents) || [];
+  const steps = (proj && proj.steps) || [];
+  const countFor = (id) => {
+    if (id === "all") return steps.length;
+    const ag = agents.find((a) => a.id === id);
+    if (!ag) return 0;
+    return steps.filter((s) => (s.agent_id && s.agent_id === ag.id) || s.agent === ag.name).length;
+  };
+  const on = S.focusAgent || "all";
+  const chip = (id, label) => `<button type="button" class="fpill ${on === id ? "active" : ""}" data-act="feed-agent" data-id="${esc(id)}">${esc(label)} <span class="dim">${countFor(id)}</span></button>`;
+  setHTML(el, chip("all", "All") + agents.map((a) => chip(a.id, a.name)).join(""));
+}
+function renderActivity(feedEl, filterEl, proj) {
+  renderFeedFilters(filterEl, proj);
+  const id = S.focusAgent || "all";
+  const empty = id === "all" ? "Nothing yet. Steps appear here as agents work." : "This agent has not done anything yet.";
+  renderFeed(feedEl, visibleSteps(proj), empty);
+}
+function agentCountValue(id) {
+  const el = document.getElementById(id);
+  const n = parseInt(el && el.value, 10);
+  if (!Number.isFinite(n)) return 1;
+  return Math.max(1, Math.min(100, n));
+}
+function syncFolderRows(boxId, countId, separateId) {
+  const box = document.getElementById(boxId);
+  const sep = document.getElementById(separateId);
+  if (!box || !sep) return;
+  const on = sep.checked;
+  box.classList.toggle("hidden", !on);
+  if (!on) return;
+  const n = agentCountValue(countId);
+  if (box.dataset.n === String(n) && $$("input", box).length === n) return;
+  const prev = $$("input", box).map((i) => i.value);
+  box.dataset.n = String(n);
+  box.replaceChildren();
+  for (let i = 0; i < n; i++) {
+    const row = document.createElement("div");
+    row.className = "home-row";
+    const label = document.createElement("span");
+    label.className = "lbl";
+    label.textContent = "Agent " + (i + 1);
+    const input = document.createElement("input");
+    input.className = "input grow";
+    input.spellcheck = false;
+    input.autocomplete = "off";
+    input.placeholder = "Leave empty to use agents/agent-" + (i + 1);
+    input.value = prev[i] || "";
+    const btn = document.createElement("button");
+    btn.className = "btn";
+    btn.type = "button";
+    btn.dataset.act = "pick-row";
+    btn.textContent = "Browse";
+    row.append(label, input, btn);
+    box.appendChild(row);
+  }
+}
+function folderValues(boxId) {
+  const box = document.getElementById(boxId);
+  if (!box || box.classList.contains("hidden")) return [];
+  return $$("input", box).map((i) => i.value.trim());
+}
+async function pickFolder(input) {
+  toast("Opening this computer's folder window…", "info", 2200);
+  const r = await run(() => api("POST", "/api/dialog/folder", { initial: (input && input.value) || "" }));
+  if (!r) return null;
+  if (r.cancelled || !r.path) { toast("No folder chosen", "info"); return null; }
+  if (input) input.value = r.path;
+  if (r.info && r.info.warnings && r.info.warnings[0]) toast(r.info.warnings[0], "warn", 6000);
+  return r;
+}
+async function setAccess(on) {
+  if (S.accessPending) return;
+  S.accessPending = true;
+  try {
+    if (on) {
+      const ok = await confirmBox("Turn on full access?", "Agents can read and change any folder this account can reach, not only the project folder. Disk-wipe commands stay blocked. OpenPath's own token file stays protected. If Windows denies a folder, use Run as Administrator.", "Turn on full access", true);
+      if (!ok) {
+        const hf = $("#homeFull"); if (hf) hf.checked = false;
+        const cf = $("#cfg-access"); if (cf) cf.checked = false;
+        return;
+      }
+    }
+    const saved = await run(() => api("POST", "/api/config/update", { access: on ? "full" : "folder" }), on ? "Full access is on" : "Agents stay in their folders");
+    if (saved && $("#cfg-strict_path_guard")) $("#cfg-strict_path_guard").checked = !on;
+  } finally { S.accessPending = false; }
+}
+function renderAccessChrome(st) {
+  const win = st.platform === "windows";
+  const admin = !!(st.host && st.host.admin);
+  $$("[data-act='elevate']").forEach((b) => b.classList.toggle("hidden", !win || admin));
+  const pickerName = st.host && st.host.picker === "finder" ? "Finder" : (st.host && st.host.picker === "files" ? "Files" : "File Explorer");
+  $$("[data-act='ws-native']").forEach((b) => { b.textContent = pickerName; });
+  const full = st.config && st.config.access === "full";
+  const hf = $("#homeFull");
+  if (hf && document.activeElement !== hf && !S.accessPending) hf.checked = full;
+  const cf = $("#cfg-access");
+  if (cf && document.activeElement !== cf && !S.accessPending && !S.settingsDirty) cf.checked = full;
+  const lead = $("#homeLead");
+  if (lead) lead.textContent = full ? "Full access is on. Agents can use any folder this account can reach." : "Agents stay inside the folders below.";
+  const adminLine = $("#homeAdminLine");
+  if (adminLine) {
+    adminLine.textContent = admin ? "This window is running as Administrator." : (win ? "This window is a normal user. Run as Administrator if a folder denies access." : "OpenPath uses the account that started it.");
+  }
 }
 function renderHome(st) {
   if (!st) return;
@@ -1409,16 +1594,24 @@ function renderHome(st) {
   if (folder && document.activeElement !== folder && (!folder.value || folder.value === S.lastWs)) folder.value = st.workspace.path;
   S.lastWs = st.workspace.path;
   const proj = activeProject(st);
-  renderFeed($("#homeFeed"), (proj && proj.steps) || [], "Steps show up here as soon as an agent works.");
+  renderActivity($("#homeFeed"), $("#homeFeedFilters"), proj);
+  syncFolderRows("homeAgentFolders", "homeCount", "homeSeparate");
   const wrap = $("#homeConnWrap");
-  const show = !!(proj || S.started);
+  const conn = (st.connection || "").trim();
+  const show = !!(conn && (proj || S.started));
   if (wrap) wrap.classList.toggle("hidden", !show);
-  if (show && $("#homeConnection")) $("#homeConnection").textContent = st.connection || "";
+  if (show && $("#homeConnection")) $("#homeConnection").textContent = conn;
   const ps = st.projects || [];
-  setHTML("#homeProjects", ps.map((p) => `<button class="btn sm ${p.active ? "primary" : ""}" data-act="select-project" data-id="${esc(p.id)}">${esc(p.name)} · ${(p.agents || []).length}</button>`).join(""));
+  setHTML("#homeProjects", ps.length ? ps.map((p) => `<button type="button" class="proj-chip${p.active ? " on" : ""}" data-act="select-project" data-id="${esc(p.id)}">${esc(p.name)} · ${(p.agents || []).length}</button>`).join("") : `<span class="hint">No project yet. Start creates the first one.</span>`);
   const hasKey = !!(st.config.provider && st.config.provider.has_api_key);
   const line = $("#homeKeyLine");
-  if (line) line.textContent = hasKey ? "An API key is saved. Tick “Also run on this PC” and Start will run the agents here too." : "No API key yet. Start copies one connection you can paste into any AI.";
+  if (line) {
+    const mode = st.mode === "FULL_AUTO" ? "Full Autonomous" : (st.mode === "SMART_HYBRID" ? "Smart Hybrid" : "Strict Approval");
+    const link = st.tunnels && st.tunnels.urls && st.tunnels.urls.primary ? "Public link is up." : "No public link yet.";
+    const key = hasKey ? "An API key is saved, so Run on this PC can start the agents here." : "No API key yet. Start copies one connection to paste into any AI.";
+    const missing = st.workspace && st.workspace.exists ? "" : " That folder is not on disk yet. Start creates it.";
+    line.textContent = mode + ". " + link + " " + key + missing;
+  }
   maybeGuide();
 }
 function fillProvider(st) {
@@ -1445,10 +1638,16 @@ function renderAgent(st) {
   if (goal && document.activeElement !== goal && proj && goal.dataset.pid !== proj.id) { goal.value = proj.goal || ""; goal.dataset.pid = proj.id; }
   const lanes = $("#agentLanes");
   if (lanes) {
-    const rows = ((proj && proj.agents) || []).map((a) => `<div class="lane-card"><div class="flex between"><b>${esc(a.name)}</b><span class="badge">${esc(a.status || "idle")}</span></div><div class="mono ellipsis dim" title="${esc(a.root)}">${esc(a.root)}</div><div>${esc(a.last_step || "No steps yet")}</div><button class="btn sm" data-act="copy-agent" data-id="${esc(a.id)}">Copy this agent's connection</button></div>`).join("");
+    const rows = ((proj && proj.agents) || []).map((a) => {
+      const stt = a.status || "idle";
+      const tone = stt === "error" ? "crimson" : ((stt === "running" || stt === "connected") ? "sage" : "");
+      return `<div class="lane-card${S.focusAgent === a.id ? " on" : ""}"><div class="flex between"><b>${esc(a.name)}</b><span class="badge ${tone}">${esc(stt)}</span></div><div class="mono ellipsis dim" title="${esc(a.root)}">${esc(a.root)}</div><div>${esc(a.last_step || "No steps yet")}</div><div class="home-row"><button class="btn sm" type="button" data-act="pick-agent" data-id="${esc(a.id)}">Browse</button><button class="btn sm" type="button" data-act="feed-agent" data-id="${esc(a.id)}">Activity</button><button class="btn sm" type="button" data-act="copy-agent" data-id="${esc(a.id)}">Copy connection</button></div></div>`;
+    }).join("");
     setHTML(lanes, rows || `<div class="empty">No agents yet.</div>`);
   }
+  renderActivity($("#agentActivity"), $("#agentFeedFilters"), proj);
   renderFeed($("#agentBoard"), ((proj && proj.messages) || []).map((m) => ({ ts: m.ts, agent: m.from, text: `to ${m.to}: ${m.body}` })), "Agents post here.");
+  syncFolderRows("agentFolderList", "agentCount", "agentSeparate");
   fillProvider(st);
 }
 function setView(v) {
@@ -1457,6 +1656,7 @@ function setView(v) {
   $$("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
   document.body.classList.toggle("with-term", v === "dashboard");
   document.body.classList.toggle("simple", v === "home" || v === "agent");
+  document.body.classList.toggle("on-home", v === "home");
   LS.set("view", v);
   if (v === "activity") loadAudit();
   if (v === "studio") loadDocs(true);
@@ -1487,6 +1687,7 @@ function onState(st) {
   renderTop(st);
   renderHome(st);
   renderAgent(st);
+  renderAccessChrome(st);
   renderDashboard(st);
   renderTerminalMeta(st);
   if (S.view === "studio") renderStudio(st);
@@ -1527,7 +1728,8 @@ function renderTop(st) {
   const b = $("#wsPillBadge");
   if (!st.workspace.exists) { b.className = "badge crimson"; b.textContent = "MISSING"; }
   else if (st.workspace.locked) { b.className = "badge crimson"; b.textContent = "LOCKED"; }
-  else { b.className = "badge sage"; b.textContent = "JAILED"; }
+  else if (st.config && st.config.access === "full") { b.className = "badge ochre"; b.textContent = "FULL"; }
+  else { b.className = "badge sage"; b.textContent = "FOLDER"; }
   $$("#modeSeg button").forEach((x) => x.classList.toggle("active", x.dataset.mode === st.mode));
   const h = st.host, pend = (st.pending || []).length;
   const chips = [];
@@ -1554,7 +1756,8 @@ async function setMode(m) {
 function renderDashboard(st) {
   const cfg = st.config, perms = cfg.permissions, nPerm = Object.values(perms).filter(Boolean).length;
   // workspace
-  setHTML("#sum-workspace", `<span class="trunc" title="${esc(st.workspace.path)}">${esc(st.workspace.path)}</span><span class="badge ${st.workspace.locked ? "crimson" : "sage"}">${st.workspace.locked ? "LOCKED" : "JAILED"}</span><span class="badge">${nPerm}/5 perms</span>`);
+  const accessLabel = st.config && st.config.access === "full" ? "FULL" : "FOLDER";
+  setHTML("#sum-workspace", `<span class="trunc" title="${esc(st.workspace.path)}">${esc(st.workspace.path)}</span><span class="badge ${st.workspace.locked ? "crimson" : (accessLabel === "FULL" ? "ochre" : "sage")}">${st.workspace.locked ? "LOCKED" : accessLabel}</span><span class="badge">${nPerm}/5 perms</span>`);
   $$("#permGrid input[data-perm]").forEach((i) => { if (document.activeElement !== i) i.checked = !!perms[i.dataset.perm]; });
   const g = st.git;
   setHTML("#wsInfo", `<dt>Folder</dt><dd title="${esc(st.workspace.path)}">${esc(st.workspace.name)}</dd><dt>Git</dt><dd>${g.is_repo ? esc(g.branch) + " @ " + esc(g.head_short || "—") : (g.available ? "not a repo yet" : "git not installed")}</dd><dt>Protected patterns</dt><dd>${cfg.protected_patterns.length}</dd><dt>Read cap</dt><dd>${fmtBytes(cfg.max_read_bytes)}</dd>${st.workspace.warnings.map((w) => `<dt class="ochre">⚠</dt><dd class="ochre" style="white-space:normal;text-align:left">${esc(w)}</dd>`).join("")}`);
@@ -2083,6 +2286,7 @@ function fillSettings(cfg) {
   if (!S.st) return;
   const st = S.st, t = cfg.tunnel;
   $("#cfg-workspace").value = cfg.workspace; $("#cfg-workspace_locked").checked = !!cfg.workspace_locked; $("#cfg-strict_path_guard").checked = !!cfg.strict_path_guard;
+  if ($("#cfg-access")) $("#cfg-access").checked = cfg.access === "full";
   tagsSet($("#cfg-hard"), st.hard_blacklist, true);
   ["custom_blacklist", "protected_patterns", "excluded_dirs", "whitelist"].forEach((k) => tagsSet($("#cfg-" + k), cfg[k]));
   setRadio("cfg-mode", cfg.mode); syncRcards("#cfg-mode-cards");
@@ -2111,6 +2315,7 @@ function collectSettings() {
   const perms = {}; $$("[data-cfg-perm]").forEach((i) => (perms[i.dataset.cfgPerm] = i.checked));
   const p = {
     workspace: $("#cfg-workspace").value.trim(), create_workspace: true, workspace_locked: $("#cfg-workspace_locked").checked, strict_path_guard: $("#cfg-strict_path_guard").checked,
+    access: $("#cfg-access") && $("#cfg-access").checked ? "full" : "folder",
     custom_blacklist: $("#cfg-custom_blacklist")._tags, protected_patterns: $("#cfg-protected_patterns")._tags, excluded_dirs: $("#cfg-excluded_dirs")._tags, whitelist: $("#cfg-whitelist")._tags,
     mode: getRadio("cfg-mode"), max_read_bytes: Math.round(parseFloat($("#cfg-max_read_mb").value || "2") * 1048576), approval_timeout: Math.round(parseFloat($("#cfg-approval_min").value || "60") * 60),
     shell: getRadio("cfg-shell") || "auto", timeout: parseInt($("#cfg-timeout").value, 10), inject_ci_env: $("#cfg-inject_ci_env").checked,
@@ -2123,12 +2328,14 @@ function collectSettings() {
 function markDirty() { if (!S.settingsFilled) return; S.settingsDirty = true; updateSaveState(); }
 function updateSaveState() { const s = $("#saveState"); s.textContent = S.settingsDirty ? "Pending persistence" : "Synchronized"; s.className = S.settingsDirty ? "ochre" : "sage"; $("#saveHint").classList.toggle("hidden", !S.settingsDirty); }
 $("#view-settings").addEventListener("input", (e) => {
-  const t = e.target; if (t.id === "cfg-auto_popup" || t.id === "cfg-token-view" || t.id === "cfg-ngrok_authtoken") return;
+  const t = e.target; if (t.id === "cfg-access" || t.id === "cfg-auto_popup" || t.id === "cfg-token-view" || t.id === "cfg-ngrok_authtoken") return;
   if (t.id === "cfg-timeout") $("#cfg-timeout-v").textContent = t.value;
   markDirty();
 });
 $("#view-settings").addEventListener("change", (e) => {
-  const t = e.target; if (t.id === "cfg-auto_popup" || t.id === "cfg-ngrok_authtoken") return;
+  const t = e.target;
+  if (t.id === "cfg-access") { setAccess(t.checked); return; }
+  if (t.id === "cfg-auto_popup" || t.id === "cfg-ngrok_authtoken") return;
   if (t.name === "cfg-mode") syncRcards("#cfg-mode-cards"); if (t.name === "cfg-shell") syncRcards("#cfg-shell-cards"); if (t.name === "cfg-git") syncRcards("#cfg-git-cards");
   if (t.name === "cfg-cf_mode") { syncRcards("#cfg-cf_mode-cards"); $("#cfg-named-fields").classList.toggle("hidden", t.value !== "named"); }
   if (t.id === "cfg-preset" && t.value !== "custom") { const all = t.value === "full"; $$("[data-cfg-perm]").forEach((i) => (i.checked = all || i.dataset.cfgPerm === "allow_read")); }
@@ -2235,9 +2442,33 @@ const A = {
   "cfg-revert": () => { if (S.st) { fillSettings(S.st.config); toast("Unsaved changes discarded", "info"); } },
   "cfg-reset": async () => { if (await confirmBox("Reset to safe defaults?", "Restores mode, permissions, lists, shell, timeout and Git settings to defaults. Your workspace path, token and tunnel credentials are kept.", "Reset", true)) { const r = await run(() => api("POST", "/api/config/reset"), "Settings reset to safe defaults"); if (r) fillSettings(r.config); } },
   "toggle-advanced": () => { const box = $("#advTabs"); const open = box.hidden; box.hidden = !open; LS.set("advanced", open); if (open) setView("dashboard"); },
-  "home-browse": () => openWorkspace(),
+  "home-browse": () => pickFolder($("#homeFolder")),
+  "pick-row": (el) => pickFolder(el.parentElement && el.parentElement.querySelector("input")),
+  "ws-native": async () => { const r = await pickFolder($("#wsInput")); if (r && r.path) { $("#wsInput").value = r.path; validateWs(); } },
+  "feed-agent": (el) => {
+    S.focusAgent = el.dataset.id || "all";
+    if (S.st) { renderHome(S.st); renderAgent(S.st); }
+    const feed = S.view === "agent" ? $("#agentActivity") : $("#homeFeed");
+    if (feed) feed.scrollIntoView({ block: "nearest" });
+  },
+  "pick-agent": async (el) => {
+    const p = activeProject(S.st); if (!p) return;
+    const current = ((p.agents || []).find((a) => a.id === el.dataset.id) || {}).root || "";
+    const holder = { value: current };
+    const r = await pickFolder(holder);
+    if (!r || !r.path) return;
+    const folders = (p.agents || []).map((a) => a.id === el.dataset.id ? r.path : (a.root || ""));
+    await run(() => api("POST", "/api/projects/" + p.id + "/agents", { count: (p.agents || []).length || 1, separate: true, folders }), "Folder saved");
+  },
+  "elevate": async () => {
+    const ok = await confirmBox("Restart as Administrator?", "Windows will ask for permission. This window closes, then OpenPath opens again with Administrator rights. Your settings stay on this PC.", "Restart as Administrator", true);
+    if (!ok) return;
+    const r = await run(() => api("POST", "/api/system/elevate"));
+    if (r && r.already) toast("This window is already Administrator", "ok");
+    if (r && r.restarting) toast("Approve the Windows prompt. This window will close.", "info", 5000);
+  },
   "home-start": async () => {
-    const r = await run(() => api("POST", "/api/home/start", { folder: $("#homeFolder").value.trim(), goal: $("#homeGoal").value, agents: Number($("#homeCount").value || 1), separate: $("#homeSeparate").checked, run_local: $("#homeRun").checked }));
+    const r = await run(() => api("POST", "/api/home/start", { folder: $("#homeFolder").value.trim(), goal: $("#homeGoal").value, agents: Number($("#homeCount").value || 1), separate: $("#homeSeparate").checked, run_local: $("#homeRun").checked, folders: folderValues("homeAgentFolders") }));
     if (!r) return;
     S.started = true;
     if ($("#homeConnection")) $("#homeConnection").textContent = r.connection || "";
@@ -2257,7 +2488,7 @@ const A = {
     if (r.mode === "connection") { $("#homeConnection").textContent = r.connection; $("#homeConnWrap").classList.remove("hidden"); await copyText(r.connection, "Ask your AI to write the goal — connection copied"); setView("home"); }
     else { $("#agentGoal").value = r.goal || ""; $("#agentGoal").dataset.pid = ""; toast("Goal drafted", "ok"); }
   },
-  "agent-add": async () => { const p = activeProject(S.st); if (!p) { toast("Click Start on Home first", "info"); return; } await run(() => api("POST", "/api/projects/" + p.id + "/agents", { count: Number($("#agentCount").value || 1), separate: $("#agentSeparate").checked }), "Agents updated"); },
+  "agent-add": async () => { const p = activeProject(S.st); if (!p) { toast("Click Start on Home first", "info"); return; } await run(() => api("POST", "/api/projects/" + p.id + "/agents", { count: Number($("#agentCount").value || 1), separate: $("#agentSeparate").checked, folders: folderValues("agentFolderList") }), "Agents updated"); },
   "agent-run": async () => { const p = activeProject(S.st); if (!p) { toast("Click Start on Home first", "info"); return; } await saveProvider(false); await run(() => api("POST", "/api/projects/" + p.id + "/start"), "Agents running"); },
   "agent-stop": async () => { const p = activeProject(S.st); if (!p) return; await run(() => api("POST", "/api/projects/" + p.id + "/stop"), "Agents stopped"); },
   "prov-save": async () => { await saveProvider(true); },
@@ -2298,6 +2529,16 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* ------------------------------------------------------------- boot */
+$("#homeFull")?.addEventListener("change", (e) => setAccess(e.target.checked));
+["homeCount", "agentCount"].forEach((id) => {
+  const el = $("#" + id); if (!el) return;
+  el.addEventListener("input", () => {
+    if (id === "homeCount") syncFolderRows("homeAgentFolders", "homeCount", "homeSeparate");
+    else syncFolderRows("agentFolderList", "agentCount", "agentSeparate");
+  });
+});
+$("#homeSeparate")?.addEventListener("change", () => syncFolderRows("homeAgentFolders", "homeCount", "homeSeparate"));
+$("#agentSeparate")?.addEventListener("change", () => syncFolderRows("agentFolderList", "agentCount", "agentSeparate"));
 initCards();
 toggleTerm(LS.get("termOpen", false));
 if (!LS.get("homeLanded", false)) { LS.set("homeLanded", true); LS.set("view", "home"); }

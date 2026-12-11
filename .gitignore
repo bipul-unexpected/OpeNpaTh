@@ -7,6 +7,8 @@ openpath_audit.db-wal
 openpath_audit.db-shm
 openpath_projects.json
 openpath_projects.json.tmp
+openpath.cli.json
+openpath.server.log
 
 # Marketing site (source is committed; build output and secrets are not)
 website/node_modules/
@@ -21,6 +23,13 @@ website/.env.*.local
 venv/
 __pycache__/
 *.pyc
+
+# Application builds (packaging/build.py)
+dist/
+build/
+packaging/dist/
+packaging/build/
+packaging/build-cli/
 
 # Local binaries
 bin/

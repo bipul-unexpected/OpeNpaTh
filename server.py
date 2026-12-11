@@ -30,6 +30,7 @@ import argparse
 import base64
 import contextvars
 import csv
+import ctypes
 import difflib
 import fnmatch
 import glob
@@ -70,7 +71,7 @@ try:
     import uvicorn  # type: ignore
     from fastapi import Body, Depends, FastAPI, Request  # type: ignore
     from fastapi.exceptions import RequestValidationError  # type: ignore
-    from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response  # type: ignore
+    from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response  # type: ignore
     from starlette.concurrency import run_in_threadpool  # type: ignore
     from pydantic import BaseModel  # type: ignore
 except ImportError:  # pragma: no cover
@@ -91,9 +92,30 @@ except Exception:
 # =============================================================================
 # Constants & paths
 # =============================================================================
-VERSION = "1.2.0"
-APP_DIR = Path(__file__).resolve().parent
-DATA_DIR = Path(os.environ.get("OPENPATH_DATA_DIR") or APP_DIR).resolve()
+def _bundle_dir() -> Path:
+    """Folder that holds index.html. Inside a packaged app this is the unpacked bundle, not the exe."""
+    if getattr(sys, "frozen", False):
+        return Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    return Path(__file__).resolve().parent
+
+
+def _data_dir() -> Path:
+    """Writable folder for config, projects and the audit log. Survives rebuilding the app."""
+    env = os.environ.get("OPENPATH_DATA_DIR")
+    if env:
+        return Path(env).expanduser().resolve()
+    if getattr(sys, "frozen", False):
+        exe = Path(sys.executable).resolve()
+        # macOS .app: .../Name.app/Contents/MacOS/Name → the folder that contains the .app
+        if sys.platform == "darwin" and exe.parent.name == "MacOS" and len(exe.parents) >= 4:
+            return exe.parents[3]
+        return exe.parent
+    return Path(__file__).resolve().parent
+
+
+VERSION = "1.3.0"
+APP_DIR = _bundle_dir()
+DATA_DIR = _data_dir()
 CONFIG_PATH = DATA_DIR / "openpath_config.json"
 PROJECTS_PATH = DATA_DIR / "openpath_projects.json"
 AUDIT_DB_PATH = DATA_DIR / "openpath_audit.db"
@@ -391,6 +413,7 @@ def default_config() -> Dict[str, Any]:
         "max_output_bytes": 1024 * 1024,
         "inject_ci_env": True,
         "strict_path_guard": True,
+        "access": "folder",
         "approval_timeout": 3600,
         "whitelist": [
             "ls", "dir", "pwd", "git status", "git diff", "git log", "git branch",
@@ -468,6 +491,8 @@ def load_config() -> None:
             log(f"Config file was unreadable ({e}); a backup was saved to {bak.name} and defaults loaded.", "stderr")
     if cfg.get("mode") not in MODES:
         cfg["mode"] = "SMART_HYBRID"
+    if cfg.get("access") not in ("folder", "full"):
+        cfg["access"] = "folder"
     if not cfg.get("token"):
         cfg["token"] = new_token()
         cfg["token_created"] = time.time()
@@ -590,8 +615,45 @@ def _internal_files() -> set:
     return {os.path.normcase(os.path.realpath(str(f))) for f in files}
 
 
+def _is_danger_exact(real: str) -> bool:
+    try:
+        if Path(real).parent == Path(real):
+            return True
+    except OSError:
+        return True
+    ncr = os.path.normcase(real)
+    for d in _danger_dirs():
+        try:
+            if d and ncr == os.path.normcase(os.path.realpath(d)):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _resolve_open(rel: str) -> Tuple[str, str]:
+    """Full access. Relative paths start in the agent folder. Absolute paths may be anywhere this process can reach."""
+    root = ws_root()
+    rel = (rel if rel is not None else ".").strip() or "."
+    if "\x00" in rel:
+        raise OPError("Invalid path (NUL byte).", 400, "bad_path")
+    abs_like = os.path.isabs(rel) or (IS_WIN and re.match(r"^[a-zA-Z]:", rel) is not None) or rel.startswith("\\\\")
+    if abs_like:
+        candidate = os.path.expandvars(os.path.expanduser(rel))
+    else:
+        if not root or not os.path.isdir(root):
+            raise OPError("The workspace folder does not exist. Set it in OpenPath (Workspace popup).", 409, "no_workspace")
+        candidate = os.path.join(root, rel)
+    real = os.path.realpath(candidate)
+    if _is_danger_exact(real):
+        raise OPError("That path is a drive root or a system folder. Pick a folder inside it.", 403, "jail", resolved=real)
+    return real, real.replace(os.sep, "/")
+
+
 def resolve_in_jail(rel: str) -> Tuple[str, str]:
-    """Resolve a user/AI supplied path strictly inside the workspace. Returns (abs, rel_posix)."""
+    """Resolve a user/AI supplied path. Folder access stays inside the workspace. Full access uses _resolve_open."""
+    if CONFIG.get("access") == "full":
+        return _resolve_open(rel)
     root = ws_root()
     if not root or not os.path.isdir(root):
         raise OPError("The workspace folder does not exist. Set it in OpenPath (Workspace popup).", 409, "no_workspace")
@@ -631,8 +693,8 @@ def guard_path(abs_path: str, rel: str, mutating: bool) -> None:
     if pat:
         raise OPError(f"'{rel}' matches protected file pattern '{pat}' (masked for AI access).", 403, "protected")
     if mutating:
-        lr = rel.lower()
-        if lr == ".git" or lr.startswith(".git/"):
+        parts = [p for p in rel.replace("\\", "/").lower().split("/") if p not in ("", ".")]
+        if ".git" in parts:
             raise OPError("The .git directory is protected from direct AI modification.", 403, "protected")
 
 
@@ -687,6 +749,8 @@ _ENV_ESCAPE_RE = re.compile(
 
 def path_guard(cmd: str, cwd_abs: str) -> Optional[str]:
     """Best-effort detection of shell commands that reference paths outside the jail."""
+    if CONFIG.get("access") == "full":
+        return None
     root = ws_root()
     try:
         toks = shlex.split(cmd, posix=not IS_WIN)
@@ -2724,6 +2788,18 @@ def available_tools() -> Dict[str, bool]:
     return _TOOL_CACHE["data"]
 
 
+def is_process_admin() -> bool:
+    """True when this OpenPath process is an Administrator (Windows) or root (macOS/Linux)."""
+    try:
+        if IS_WIN:
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        if hasattr(os, "geteuid"):
+            return os.geteuid() == 0
+    except Exception:
+        return False
+    return False
+
+
 def host_info() -> Dict[str, Any]:
     vm = psutil.virtual_memory()
     try:
@@ -2737,7 +2813,9 @@ def host_info() -> Dict[str, Any]:
             "cpu_count": psutil.cpu_count(), "mem_used_gb": round(vm.used / 1073741824, 2),
             "mem_total_gb": round(vm.total / 1073741824, 2), "mem_percent": vm.percent,
             "uptime_s": round(time.time() - STARTED_AT), "openpath_version": VERSION,
-            "local_url": f"http://127.0.0.1:{NET['port']}"}
+            "local_url": f"http://127.0.0.1:{NET['port']}",
+            "admin": is_process_admin(),
+            "picker": "explorer" if IS_WIN else ("finder" if IS_MAC else "files")}
 
 
 def workspace_summary() -> Dict[str, Any]:
@@ -2833,6 +2911,17 @@ def build_connection_md() -> str:
     protected = ", ".join(f"`{p}`" for p in CONFIG.get("protected_patterns", [])) or "(none)"
     wl = ", ".join(f"`{w}`" for w in CONFIG.get("whitelist", [])[:40]) or "(none)"
     sdk = sdk_source(inject=True)
+    if CONFIG.get("access") == "full":
+        scope = ("The operator turned on **Full access**. Relative paths start in the workspace folder. "
+                 "An absolute path may be anywhere this OpenPath process can reach, except a drive root or a system folder. "
+                 "OpenPath's own config, token and audit database stay protected.")
+        jail_line = ("- **Full access is on.** The folder fence is open for this process. Drive roots and system folders are still refused. "
+                     "Protected file patterns, the `.git/` folder and OpenPath's own files stay protected.")
+    else:
+        scope = ("You can **run terminal commands and create/read/edit files inside the folders the operator assigned** "
+                 "(one shared folder, or one folder per agent).")
+        jail_line = ("- **Path Jail:** every path is resolved with `realpath` and must stay inside that agent's folder. `../` traversal, "
+                     "absolute paths outside it and symlink escapes are rejected with HTTP 403.")
     md = f"""# OpenPath Connection — {h['hostname']}
 
 > Generated {now_iso()} by OpenPath v{VERSION} · Mode: **{CONFIG.get('mode')}** · Preset: **{CONFIG.get('preset')}**
@@ -2840,8 +2929,8 @@ def build_connection_md() -> str:
 {no_tunnel}
 ## 0. TL;DR for the AI
 
-You can **run terminal commands and create/read/edit files inside ONE folder on the operator's computer**
-through an authenticated HTTPS gateway called OpenPath. Use the zero-dependency Python client in section 5
+{scope}
+OpenPath is the authenticated gateway on that computer. Use the zero-dependency Python client in section 5
 (copy it into your code sandbox and run it). Always call `handshake()` first. If this connection belongs to
 an Agent project, `goal()` is the operator's goal.md (do not rewrite it), `say("...")` posts to the shared
 board, and `inbox()` reads the other agents. Every action is logged and the operator can stop everything
@@ -2890,8 +2979,7 @@ returned result instead of assuming. Do not resubmit a pending request.
 
 {perm_lines}
 
-- **Path Jail:** every path is resolved with `realpath` and must stay inside the workspace. `../` traversal,
-  absolute paths outside the root and symlink escapes are rejected with HTTP 403.
+{jail_line}
 - **Protected files (no AI access):** {protected}, the `.git/` folder (no direct writes) and OpenPath's own files.
 - **Safety Shield:** catastrophic commands (`rm -rf /`, `mkfs`, `format C:`, `shutdown`, `reboot`, `reg delete`,
   `diskpart`, …) are always blocked, even in FULL_AUTO.
@@ -3209,7 +3297,7 @@ def _note_action(who: dict, text: str) -> None:
             proj = project_for_who(who)
             if not proj:
                 return
-            add_step(proj, who.get("agent") or "Agent", text)
+            add_step(proj, who.get("agent") or "Agent", text, who.get("agent_id") or "")
             if who.get("agent_id"):
                 ag = _agent_in(proj, who["agent_id"])
                 if ag:
@@ -3220,9 +3308,9 @@ def _note_action(who: dict, text: str) -> None:
         pass
 
 
-def add_step(project: dict, agent: str, text: str) -> None:
+def add_step(project: dict, agent: str, text: str, agent_id: str = "") -> None:
     steps = project.setdefault("steps", [])
-    steps.append({"ts": time.time(), "agent": agent[:64], "text": text[:500]})
+    steps.append({"ts": time.time(), "agent": agent[:64], "agent_id": (agent_id or "")[:40], "text": text[:500]})
     if len(steps) > 300:
         del steps[:-300]
 
@@ -3355,12 +3443,13 @@ def _new_agent(project: dict, root: str, name: str) -> dict:
 
 def ensure_agents(project: dict, count: int, separate: bool, folders: Optional[List[str]] = None) -> None:
     count = int(clamp(count, 1, 100, 1))
-    folders = folders or []
+    folders = [str(x).strip() for x in (folders or [])]
     project.setdefault("agents", [])
     while len(project["agents"]) < count:
         i = len(project["agents"]) + 1
-        if i - 1 < len(folders) and str(folders[i - 1]).strip():
-            root = _ensure_dir(validate_workspace(str(folders[i - 1])))
+        chosen = folders[i - 1] if i - 1 < len(folders) else ""
+        if chosen:
+            root = _ensure_dir(validate_workspace(chosen))
         elif separate:
             root = os.path.join(project["root"], "agents", f"agent-{i}")
             os.makedirs(root, exist_ok=True)
@@ -3368,6 +3457,12 @@ def ensure_agents(project: dict, count: int, separate: bool, folders: Optional[L
         else:
             root = project["root"]
         _new_agent(project, root, f"Agent {i}")
+    for i, ag in enumerate(project["agents"]):
+        chosen = folders[i] if i < len(folders) else ""
+        if chosen:
+            ag["root"] = _ensure_dir(validate_workspace(chosen))
+        elif not separate:
+            ag["root"] = project["root"]
     if not project.get("agents"):
         _new_agent(project, project["root"], "Agent 1")
 
@@ -3797,14 +3892,15 @@ def draft_goal(project_id: str, hint: str) -> dict:
     return {"ok": True, "mode": "saved", "goal": text}
 
 
-def home_start(folder: str, goal: str, agents: int, separate: bool, run_local: bool, who: dict, tunnel: bool = True) -> dict:
+def home_start(folder: str, goal: str, agents: int, separate: bool, run_local: bool, who: dict,
+               tunnel: bool = True, folders: Optional[List[str]] = None) -> dict:
     if RUNTIME["crushed"]:
         raise OPError("System is in lockdown. Rearm before starting.", 423, "crushed")
     raw = (folder or "").strip() or CONFIG.get("workspace") or ""
     info = validate_workspace(raw)
     root = _ensure_dir(info)
     _apply_config_update({"workspace": root, "mode": "FULL_AUTO", "create_workspace": True}, who)
-    proj = upsert_project(os.path.basename(root) or "Project", root, goal or None, agents or 1, separate)
+    proj = upsert_project(os.path.basename(root) or "Project", root, goal or None, agents or 1, separate, folders)
     warning = ""
     try:
         tc = CONFIG.get("tunnel", {})
@@ -4005,6 +4101,14 @@ def index(request: Request) -> Response:
         return HTMLResponse("<h1>index.html is missing next to server.py</h1>", status_code=500)
     html = html.replace("__OPENPATH_UI_KEY__", UI_KEY).replace("__OPENPATH_VERSION__", VERSION)
     return HTMLResponse(html)
+
+
+@app.get("/design/OpeNpaTh.png")
+def brand_mark() -> Response:
+    mark = APP_DIR / "design" / "OpeNpaTh.png"
+    if not mark.is_file():
+        return Response(status_code=404)
+    return FileResponse(mark, media_type="image/png")
 
 
 @app.get("/api/ping")
@@ -4210,6 +4314,17 @@ def _apply_config_update(upd: Dict[str, Any], who: Dict[str, Any]) -> List[str]:
             elif key in ("inject_ci_env", "strict_path_guard", "heartbeat"):
                 CONFIG[key] = bool(val)
                 changed.append(key)
+            elif key == "access":
+                if val not in ("folder", "full"):
+                    raise OPError("access must be folder or full", 400, "bad_config")
+                CONFIG["access"] = val
+                if val == "full":
+                    CONFIG["permissions"] = dict(PRESET_PERMS["full"])
+                    CONFIG["preset"] = "full"
+                    CONFIG["strict_path_guard"] = False
+                else:
+                    CONFIG["strict_path_guard"] = True
+                changed.append("access")
             elif key in ("whitelist", "custom_blacklist", "protected_patterns", "excluded_dirs"):
                 CONFIG[key] = _list(val)
                 changed.append(key)
@@ -4615,11 +4730,243 @@ def _bearer_project(who: dict) -> dict:
     return proj
 
 
+_PICK_LOCK = threading.Lock()
+_WIN_PICK = r"""
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Windows.Forms
+$start = $env:OPENPATH_PICK_START
+$dlg = New-Object System.Windows.Forms.OpenFileDialog
+$dlg.Title = "Choose a folder"
+$dlg.InitialDirectory = $start
+$dlg.Filter = "Folder|*.folder"
+$dlg.CheckFileExists = $false
+$dlg.CheckPathExists = $true
+$dlg.ValidateNames = $false
+$dlg.FileName = "Select this folder"
+$owner = New-Object System.Windows.Forms.Form
+$owner.TopMost = $true
+$owner.ShowInTaskbar = $false
+$owner.StartPosition = "CenterScreen"
+$owner.Size = New-Object System.Drawing.Size(1, 1)
+$owner.Opacity = 0
+$null = $owner.Show()
+$owner.Activate()
+try { $ok = $dlg.ShowDialog($owner) } finally { $owner.Close() }
+if ($ok -eq [System.Windows.Forms.DialogResult]::OK) {
+  $p = $dlg.FileName
+  if ((Split-Path -Leaf $p) -eq "Select this folder") { $p = Split-Path -Parent $p }
+  if ($p) { [Console]::Out.WriteLine($p) }
+}
+"""
+
+
+def _ps_quote(text: str) -> str:
+    return "'" + str(text).replace("'", "''") + "'"
+
+
+def _run_picker(argv: List[str], env: dict, timeout: int = 180, hide: bool = False) -> str:
+    kwargs: Dict[str, Any] = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "env": env, "text": True}
+    if hide and IS_WIN:
+        startup = subprocess.STARTUPINFO()
+        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startup.wShowWindow = 0
+        kwargs["startupinfo"] = startup
+    proc = subprocess.Popen(argv, **kwargs)  # noqa: S603 — fixed argv, local operator dialog
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        kill_tree(proc.pid)
+        raise OPError("The folder window stayed open too long and was closed.", 408, "picker_timeout")
+    text = (out or "").strip()
+    if text:
+        return text.splitlines()[-1].strip()
+    if proc.returncode in (0, 1, None):
+        return ""
+    msg = (err or "").strip() or f"Folder window exited {proc.returncode}"
+    raise OPError(msg[:300], 500, "picker")
+
+
+def _clean_picked(path: str) -> str:
+    path = (path or "").strip().strip('"').strip("'")
+    if not path:
+        return ""
+    if os.path.isdir(path):
+        return path
+    parent = os.path.dirname(path)
+    leaf = os.path.basename(path).lower()
+    if leaf in ("select this folder", "folder selection") and os.path.isdir(parent):
+        return parent
+    if os.path.isdir(parent) and not os.path.exists(path):
+        return parent
+    return ""
+
+
+def _pick_windows(start: str) -> str:
+    fd, name = tempfile.mkstemp(prefix="openpath-pick-", suffix=".ps1")
+    os.close(fd)
+    try:
+        Path(name).write_text(_WIN_PICK, encoding="utf-8-sig")
+        env = os.environ.copy()
+        env["OPENPATH_PICK_START"] = start
+        exe = shutil.which("powershell") or shutil.which("powershell.exe") or "powershell.exe"
+        out = _run_picker([exe, "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", name], env, hide=False)
+    finally:
+        try:
+            os.remove(name)
+        except OSError:
+            pass
+    return _clean_picked(out)
+
+
+def _pick_mac(start: str) -> str:
+    script = (
+        "try\n"
+        'set startPath to system attribute "OPENPATH_PICK_START"\n'
+        'set p to POSIX path of (choose folder with prompt "Choose a folder" default location POSIX file startPath)\n'
+        "return p\n"
+        "on error number -128\n"
+        'return ""\n'
+        "end try\n"
+    )
+    env = os.environ.copy()
+    env["OPENPATH_PICK_START"] = start
+    return _clean_picked(_run_picker(["osascript", "-e", script], env))
+
+
+def _pick_linux(start: str) -> str:
+    if shutil.which("zenity"):
+        argv = ["zenity", "--file-selection", "--directory", "--title=Choose a folder",
+                "--filename", start if start.endswith(os.sep) else start + os.sep]
+    elif shutil.which("kdialog"):
+        argv = ["kdialog", "--getexistingdirectory", start, "--title", "Choose a folder"]
+    elif shutil.which("yad"):
+        argv = ["yad", "--file-selection", "--directory", "--title=Choose a folder", "--filename", start]
+    else:
+        raise OPError("No folder window found. Install zenity or kdialog, or type the folder path.", 400, "picker")
+    return _clean_picked(_run_picker(argv, os.environ.copy()))
+
+
+def native_pick_folder(initial: str = "") -> Dict[str, Any]:
+    if not _PICK_LOCK.acquire(blocking=False):
+        raise OPError("A folder window is already open.", 409, "picker_busy")
+    try:
+        start = (initial or "").strip().strip('"').strip("'")
+        start = os.path.expandvars(os.path.expanduser(start)) if start else str(Path.home())
+        if not os.path.isdir(start):
+            start = str(Path.home())
+        if IS_WIN:
+            path = _pick_windows(start)
+        elif IS_MAC:
+            path = _pick_mac(start)
+        else:
+            path = _pick_linux(start)
+        if not path:
+            return {"ok": True, "cancelled": True, "path": ""}
+        path = os.path.realpath(path)
+        if not os.path.isdir(path):
+            raise OPError("That selection is not a folder.", 400, "bad_workspace")
+        return {"ok": True, "cancelled": False, "path": path, "info": validate_workspace(path)}
+    finally:
+        _PICK_LOCK.release()
+
+
+def relaunch_elevated() -> Dict[str, Any]:
+    """Ask Windows for an Administrator window, then close this one so the new process can take the port."""
+    if not IS_WIN:
+        raise OPError("On macOS or Linux, quit OpenPath and start it again with sudo if you need the root user. "
+                      "Full access already uses the account that started OpenPath.", 400, "not_windows")
+    if is_process_admin():
+        return {"ok": True, "already": True, "restarting": False}
+    port = int(NET["port"])
+    host = str(NET["host"] or "127.0.0.1")
+    probe = host if re.match(r"^\d+\.\d+\.\d+\.\d+$", host) else "127.0.0.1"
+    exe = sys.executable
+    frozen = bool(getattr(sys, "frozen", False))
+    wd = str(DATA_DIR if frozen else APP_DIR)
+    launch = _ps_quote(exe) if frozen else f"{_ps_quote(exe)} {_ps_quote(str(APP_DIR / 'server.py'))}"
+    data_line = ""
+    if os.environ.get("OPENPATH_DATA_DIR"):
+        data_line = f"$env:OPENPATH_DATA_DIR = {_ps_quote(os.environ['OPENPATH_DATA_DIR'])}\n"
+    body = (
+        "$deadline = (Get-Date).AddSeconds(30)\n"
+        "while ((Get-Date) -lt $deadline) {\n"
+        "  $busy = $false\n"
+        "  try {\n"
+        "    $client = New-Object System.Net.Sockets.TcpClient\n"
+        f"    $client.Connect({_ps_quote(probe)}, {port})\n"
+        "    $client.Close()\n"
+        "    $busy = $true\n"
+        "  } catch { $busy = $false }\n"
+        "  if (-not $busy) { break }\n"
+        "  Start-Sleep -Milliseconds 400\n"
+        "}\n"
+        f"{data_line}Set-Location -LiteralPath {_ps_quote(wd)}\n"
+        f"& {launch} --host {_ps_quote(host)} --port {port} --open\n"
+    )
+    fd, name = tempfile.mkstemp(prefix="openpath-admin-", suffix=".ps1")
+    os.close(fd)
+    Path(name).write_text(body, encoding="utf-8-sig")
+    from ctypes import wintypes
+
+    class SHELLEXECUTEINFO(ctypes.Structure):
+        _fields_ = (
+            ("cbSize", wintypes.DWORD),
+            ("fMask", ctypes.c_ulong),
+            ("hwnd", wintypes.HWND),
+            ("lpVerb", wintypes.LPCWSTR),
+            ("lpFile", wintypes.LPCWSTR),
+            ("lpParameters", wintypes.LPCWSTR),
+            ("lpDirectory", wintypes.LPCWSTR),
+            ("nShow", ctypes.c_int),
+            ("hInstApp", wintypes.HINSTANCE),
+            ("lpIDList", ctypes.c_void_p),
+            ("lpClass", wintypes.LPCWSTR),
+            ("hkeyClass", wintypes.HKEY),
+            ("dwHotKey", wintypes.DWORD),
+            ("hIcon", wintypes.HANDLE),
+            ("hProcess", wintypes.HANDLE),
+        )
+
+    sei = SHELLEXECUTEINFO()
+    sei.cbSize = ctypes.sizeof(SHELLEXECUTEINFO)
+    sei.fMask = 0x00000040  # SEE_MASK_NOCLOSEPROCESS
+    sei.lpVerb = "runas"
+    sei.lpFile = shutil.which("powershell") or "powershell.exe"
+    sei.lpParameters = "-NoProfile -ExecutionPolicy Bypass -File " + _ps_quote(name)
+    sei.lpDirectory = wd
+    sei.nShow = 1
+    shell_exec = ctypes.windll.shell32.ShellExecuteExW
+    shell_exec.argtypes = [ctypes.POINTER(SHELLEXECUTEINFO)]
+    shell_exec.restype = wintypes.BOOL
+    if not shell_exec(ctypes.byref(sei)):
+        err = ctypes.get_last_error()
+        if err in (5, 1223):
+            raise OPError("Windows did not grant Administrator. OpenPath is still the current user.", 400, "elevate_denied")
+        raise OPError(f"Windows did not start the Administrator window ({err}).", 400, "elevate_denied")
+    if sei.hProcess:
+        ctypes.windll.kernel32.CloseHandle(sei.hProcess)
+    threading.Timer(1.2, lambda: os._exit(0)).start()
+    return {"ok": True, "already": False, "restarting": True}
+
+
+@app.post("/api/dialog/folder")
+def api_dialog_folder(payload: Optional[Dict[str, Any]] = Body(default=None), who: Dict[str, Any] = Depends(require_ui)) -> Dict[str, Any]:
+    return native_pick_folder(str((payload or {}).get("initial") or ""))
+
+
+@app.post("/api/system/elevate")
+def api_elevate(who: Dict[str, Any] = Depends(require_ui)) -> Dict[str, Any]:
+    return relaunch_elevated()
+
+
 @app.post("/api/home/start")
 def api_home_start(payload: Dict[str, Any] = Body(...), who: Dict[str, Any] = Depends(require_ui)) -> Dict[str, Any]:
+    raw_folders = payload.get("folders")
+    folders = [str(x) for x in raw_folders] if isinstance(raw_folders, list) else None
     return home_start(str(payload.get("folder") or ""), str(payload.get("goal") or ""),
                       int(payload.get("agents") or 1), bool(payload.get("separate")),
-                      bool(payload.get("run_local")), who, bool(payload.get("tunnel", True)))
+                      bool(payload.get("run_local")), who, bool(payload.get("tunnel", True)), folders)
 
 
 @app.get("/api/projects")
@@ -4678,6 +5025,13 @@ def api_project_stop(project_id: str, who: Dict[str, Any] = Depends(require_ui))
     return {"ok": True, "projects": projects_public(True)}
 
 
+@app.post("/api/projects/{project_id}/say")
+def api_project_say(project_id: str, payload: Dict[str, Any] = Body(...), who: Dict[str, Any] = Depends(require_ui)) -> Dict[str, Any]:
+    proj = _ui_project(project_id)
+    msg = post_message(proj, "operator", str(payload.get("to") or "all"), str(payload.get("body") or ""))
+    return {"ok": True, "message": msg}
+
+
 @app.get("/api/team/goal")
 def api_team_goal(who: Dict[str, Any] = Depends(require_bearer)) -> Dict[str, Any]:
     proj = _bearer_project(who)
@@ -4733,7 +5087,12 @@ def main() -> None:
                     help="Start a tunnel automatically after boot")
     ap.add_argument("--rotate-token", action="store_true", help="Generate a fresh Bearer token on start")
     ap.add_argument("--open", action="store_true", help="Open the dashboard in your browser")
+    ap.add_argument("--no-open", action="store_true", help="Do not open a browser window")
     args = ap.parse_args()
+    if args.no_open:
+        args.open = False
+    elif getattr(sys, "frozen", False):
+        args.open = True
     NET["host"], NET["port"] = args.host, args.port
     CLI_OVERRIDES.update({"workspace": args.workspace, "mode": args.mode, "tunnel": args.tunnel,
                           "rotate_token": args.rotate_token})

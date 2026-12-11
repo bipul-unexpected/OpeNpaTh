@@ -85,6 +85,7 @@ class FakeModel(BaseHTTPRequestHandler):
 def main():
     data = tempfile.mkdtemp(prefix="op-agent-data-")
     ws = tempfile.mkdtemp(prefix="op-agent-ws-")
+    extra = []
     port = free_port()
     fake_port = free_port()
     httpd = ThreadingHTTPServer(("127.0.0.1", fake_port), FakeModel)
@@ -133,6 +134,46 @@ def main():
         ca.say("I wrote note.txt", to="Agent 2")
         board = cb.inbox()
         check("agents share a message board", any(m.get("body") == "I wrote note.txt" and m.get("from") == "Agent 1" for m in board), board)
+        import server as op
+        check("folder dialog sentinel uses the parent", os.path.normcase(op._clean_picked(os.path.join(ws, "Select this folder"))) == os.path.normcase(ws))
+        fresh = ui.req("GET", "/api/projects")
+        proj = next(p for p in fresh["projects"] if p["id"] == started["project_id"])
+        check("activity records the writing agent", any(s.get("agent") == "Agent 1" and "note.txt" in (s.get("text") or "") for s in (proj.get("steps") or [])), proj.get("steps"))
+        fa_dir = tempfile.mkdtemp(prefix="op-a-")
+        fb_dir = tempfile.mkdtemp(prefix="op-b-")
+        ws2 = tempfile.mkdtemp(prefix="op-ws2-")
+        outside = tempfile.mkdtemp(prefix="op-out-")
+        extra.extend([fa_dir, fb_dir, ws2, outside])
+        picked = ui.req("POST", "/api/home/start", {
+            "folder": ws2, "goal": "use the folders I picked", "agents": 2,
+            "separate": True, "folders": [fa_dir, fb_dir],
+            "run_local": False, "tunnel": False,
+        })
+        proj2 = next(p for p in ui.req("GET", "/api/projects")["projects"] if p["id"] == picked["project_id"])
+        roots = [os.path.normcase(a["root"]) for a in proj2["agents"]]
+        want = [os.path.normcase(os.path.realpath(fa_dir)), os.path.normcase(os.path.realpath(fb_dir))]
+        check("each agent uses the folder that was picked", roots == want, roots)
+        wide = os.path.join(outside, "wide.txt")
+        try:
+            ca.write_file(wide, "nope\n")
+            check("folder access refuses a path outside the agent", False)
+        except OpenPathError as e:
+            check("folder access refuses a path outside the agent", e.status == 403, e.status)
+        ui.req("POST", "/api/config/update", {"access": "full"})
+        check("full access is saved", ui.req("GET", "/api/state")["config"]["access"] == "full")
+        ca.write_file(wide, "yes\n")
+        check("full access can write the chosen outside folder", os.path.isfile(wide) and open(wide, encoding="utf-8").read() == "yes\n")
+        try:
+            ca.write_file(os.path.join(data, "openpath_config.json"), "{}\n")
+            check("full access still protects OpenPath's own files", False)
+        except OpenPathError as e:
+            check("full access still protects OpenPath's own files", e.status == 403, e.status)
+        try:
+            ca.run_command("rm -rf /")
+            check("blacklist still blocks with full access", False)
+        except OpenPathError as e:
+            check("blacklist still blocks with full access", e.status == 403, e.status)
+        ui.req("POST", "/api/config/update", {"access": "folder"})
         ui.req("POST", "/api/config/update", {"provider": {
             "base_url": f"http://127.0.0.1:{fake_port}", "model": "fake", "api_key": "test-key",
             "concurrency": 2, "step_budget": 4,
@@ -163,6 +204,8 @@ def main():
             srv.kill()
         shutil.rmtree(data, ignore_errors=True)
         shutil.rmtree(ws, ignore_errors=True)
+        for d in extra:
+            shutil.rmtree(d, ignore_errors=True)
     print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
     if FAIL:
         print("FAILED: " + ", ".join(FAIL))

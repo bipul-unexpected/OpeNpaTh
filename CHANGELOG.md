@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 — 2026-12-11
+
+- Browse opens the system folder window (File Explorer, Finder, or zenity/kdialog).
+- One folder each can be a folder you pick per agent, on Home and on the agent card.
+- Activity can show every agent or one agent, on Home and on the Agents screen.
+- Full access is an operator switch. The folder fence opens for this account. Disk-wipe commands and OpenPath's own files stay protected.
+- Windows can restart the dashboard as Administrator. macOS and Linux use the account that started the process, or sudo.
+- `packaging/build.py` builds `OpeNpaTh.exe` on Windows, `OpeNpaTh.app` on macOS, and a Linux binary from a clone. Each system builds only its own app.
+- The terminal command is `op` (`op.bat` on Windows, `./op` on macOS and Linux). It covers start, folders, agents, activity, access, settings, crush, git, and audit. The build writes `op` for this computer.
+
 ## 1.2.0 — 2026-12-11
 
 - Home is the first screen: one folder, Start, Stop, and a plain-language step feed. Advanced keeps the previous dashboard.

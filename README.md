@@ -30,6 +30,8 @@ It's one Python file (`server.py`, FastAPI) plus one HTML file (`index.html`), w
 16. [Troubleshooting & FAQ](#16-troubleshooting--faq)
 17. [How the 5 designs were unified](#17-how-the-5-designs-were-unified)
 18. [License](#18-license)
+19. [Build your own application](#19-build-your-own-application)
+20. [Command line](#20-command-line)
 
 ---
 
@@ -97,7 +99,9 @@ On first start OpenPath creates `openpath_config.json` (settings and Bearer toke
 
 ### Home
 
-The dashboard opens on Home. The folder line is already filled in. **Start** switches that project to Full Autonomous, starts a Cloudflare quick tunnel when `cloudflared` is installed, and copies one connection block: the public link and the token together. Paste that block into ChatGPT, Grok, Claude or Cursor. The step list under the button is the live feed (time, agent, action, result). **Stop** runs Master Stop & Crush. **Advanced** opens the existing Dashboard, Activity, Connection Studio and Settings. The first visit shows a short pointer on Start, then on the copied connection; it is stored in the browser and does not show again.
+The dashboard opens on Home. The folder line is already filled in. **Browse** opens this computer's folder window (File Explorer, Finder, or the desktop's folder dialog). **Start** switches that project to Full Autonomous, starts a Cloudflare quick tunnel when `cloudflared` is installed, and copies one connection block: the public link and the token together. Paste that block into ChatGPT, Grok, Claude or Cursor. The step list under the button is the live feed. **All** shows every agent. A name shows only that agent. The same split is on the Agents screen. **Stop** runs Master Stop & Crush. **Advanced** opens the existing Dashboard, Activity, Connection Studio and Settings. The first visit shows a short pointer on Start, then on the copied connection; it is stored in the browser and does not show again.
+
+**One folder each** adds a Browse row per agent. An empty row becomes `agents/agent-N` inside the project. **Full access** removes the folder fence for this account. Drive roots, system folders, disk-wipe commands, and OpenPath's own config stay protected. On Windows, **Run as Administrator** restarts the dashboard elevated. On macOS and Linux, start with `sudo` if a folder denies access.
 
 ### Agent lanes
 
@@ -453,6 +457,9 @@ Keep `--host 127.0.0.1`. Tunnels connect locally, so binding to `0.0.0.0` only e
 ```
 OpenPath/
 ├── server.py               # FastAPI backend — the whole engine (jail, CRUD, exec, tunnels, git, crush, audit, API)
+├── openpath_cli.py         # Command line. From this folder the command is op
+├── op.bat                  # Windows: op up, op start, op down
+├── op                      # macOS and Linux: ./op up
 ├── index.html              # Unified single-page dashboard (designs 1–5) — vanilla JS, no build step
 ├── openpath_client.py      # Zero-dependency Python SDK (values injected when served by OpenPath)
 ├── requirements.txt        # fastapi, uvicorn, psutil, pydantic
@@ -460,9 +467,12 @@ OpenPath/
 ├── start_openpath.sh       # macOS / Linux 1-click launcher
 ├── examples/
 │   └── example_agent.py    # A full AI-style session with the SDK
+├── packaging/
+│   └── build.py            # Builds the dashboard and the op command from this source
 ├── tests/
 │   ├── test_smoke.py       # end-to-end checks against a throw-away server
 │   ├── test_agents.py      # two agent jails, shared goal, message board, fake local model
+│   ├── test_cli.py         # command line against a throw-away server
 │   └── test_tunnels_fake.py# Tunnel manager with fake cloudflared/ngrok binaries (10 checks)
 ├── website/                # Marketing site source (openpath.biz.id is still deployed from the separate opwebui project)
 ├── design/1.html … 5.html  # The original UI design files that were unified
@@ -533,3 +543,51 @@ The shared header from all designs (brand, connected-AI pill, workspace pill, mo
 ## 18. License
 
 MIT. See [LICENSE](LICENSE). Use at your own risk: you are giving an AI access to part of your computer, so read [Security model](#6-security-model) first.
+
+---
+
+## 19. Build your own application
+
+Clone this repository, change `server.py` or `index.html`, then build on the computer the app is for. Windows cannot produce a Mac app, and a Mac cannot produce a Windows exe.
+
+```bat
+py -3 packaging/build.py
+```
+
+```bash
+python3 packaging/build.py
+```
+
+The first run installs PyInstaller if it is missing. The result is `packaging/dist/OpeNpaTh.exe` on Windows, `packaging/dist/OpeNpaTh.app` on macOS, or `packaging/dist/OpeNpaTh` on Linux, plus `packaging/dist/op.exe` on Windows or `packaging/dist/op` on macOS and Linux. A double-clicked app opens the dashboard. `op` stays in the terminal. Config and the audit log are written next to the program (or next to the `.app` on macOS), so rebuilding does not wipe them.
+
+`start_openpath.bat` and `start_openpath.sh` remain the way to run the dashboard from source without packaging.
+
+---
+
+## 20. Command line
+
+The command is `op`. It uses the same server as the dashboard. With no arguments it prints the short guide.
+
+From this folder on Windows:
+
+```bat
+op up
+op start --folder D:\work\demo --goal "write a note" --agents 2 --separate --no-tunnel
+op activity
+op activity --agent "Agent 1"
+op down
+```
+
+On macOS and Linux:
+
+```bash
+./op up
+./op start --folder ~/work/demo --goal "write a note" --agents 2 --separate --no-tunnel
+./op down
+```
+
+`py -3 openpath_cli.py` and `python3 openpath_cli.py` are the same program if `op` is not on your PATH yet.
+
+`start` matches Home: folder, goal, agent count, one folder each, and a folder per agent (`--agent-folder`, repeat it). `--no-tunnel` keeps it on this computer. `access full --yes` opens the folder fence for this process. Disk-wipe commands stay blocked. `browse` opens File Explorer, Finder, or the Linux folder window. `validate` checks a folder before you use it.
+
+After `packaging/build.py`, run `packaging/dist/op.exe` (or `packaging/dist/op` on macOS and Linux). Change `openpath_cli.py` or `server.py`, build again, and that `op` is the one you run.
