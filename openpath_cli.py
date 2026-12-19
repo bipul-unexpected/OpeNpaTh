@@ -357,6 +357,8 @@ def print_connection(folder: Path, host: str, port: int, public: str = "") -> No
     print(f"    Endpoint : {public or base}")
     if public:
         print(f"    Local    : {base}")
+    else:
+        print("    Note     : local only - a remote AI agent needs a tunnel URL (op up starts one)")
     if token:
         print(f"    API key  : {token}")
         print(f"    Header   : Authorization: Bearer {token}")
@@ -479,6 +481,8 @@ def cmd_up(args) -> int:
                     print(f"Tunnel: {provider} starting ...")
                 except CliError as exc:
                     print(f"Tunnel {provider}: {exc}")
+            if not providers:
+                print("Tunnel: none (no cloudflared or ngrok found; re-run install.sh, or use the dashboard)")
             public = current_public(client)
             wait_until = time.time() + (40 if providers and not public else 0)
             while not public and time.time() < wait_until:
