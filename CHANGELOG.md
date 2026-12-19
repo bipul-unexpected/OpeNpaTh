@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `install.sh`: one-line Linux installer. Installs git/python3/venv/pip through apt, dnf, yum, pacman, zypper or apk, clones the repository into `~/OpeNpaTh`, builds `.venv`, puts `op` in `~/.local/bin`, adds a desktop entry, optionally installs cloudflared, and starts the dashboard.
+  `curl -fsSL https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/install.sh | bash`
+
 ## 1.3.0 — 2026-12-11
 
 - Browse opens the system folder window (File Explorer, Finder, or zenity/kdialog).

@@ -20,7 +20,7 @@ const names: Record<Platform, string> = { windows: "Windows", macos: "macOS", li
 const notes: Record<Platform, string> = {
   windows: "For most Windows users, we recommend the portable ZIP. Extract it and open OpeNpaTh.exe; no installation required.",
   macos: "Choose Apple silicon for M-series Macs or Intel for older Intel Macs. Extract the ZIP and move the app to Applications.",
-  linux: "Choose AppImage for a portable application, DEB for Ubuntu or Debian, or the portable archive. These builds are for x64.",
+  linux: "Choose AppImage for a portable application, DEB for Ubuntu or Debian, or the portable archive. These builds are for x64. Or install from source in one line: curl -fsSL https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/install.sh | bash",
   other: "Review the source or verify your download with the published checksums.",
 };
 function DownloadPage() {

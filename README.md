@@ -86,6 +86,36 @@ The launcher:
 3. Checks for `cloudflared`, `ngrok` and `git` and prints install hints.
 4. Starts the server and opens **<http://127.0.0.1:8000>**.
 
+### Linux one-line install (any distro)
+
+Copy and paste:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/install.sh | bash
+```
+
+That installs `git`, `python3`, `python3-venv` and `pip` with your distro's package manager (apt, dnf, yum, pacman, zypper or apk), clones this repository into `~/OpeNpaTh`, builds `.venv`, puts the `op` command in `~/.local/bin`, adds a desktop entry, starts the dashboard and prints its URL.
+
+Extra switches go after `bash -s --`:
+
+```bash
+# install cloudflared too and open the folder fence for this account
+curl -fsSL https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/install.sh | bash -s -- --tunnel --full-access
+
+# pick folders, install only, do not start
+curl -fsSL https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/install.sh | bash -s -- --dir ~/apps/OpeNpaTh --bin-dir ~/.local/bin --no-start
+```
+
+Then:
+
+```bash
+op up --open     # start the dashboard
+op status        # mode, folder, access
+op down          # stop
+```
+
+If `~/.local/bin` was not on PATH, the installer adds it to `.bashrc`, `.zshrc` or `.profile`; open a new terminal once. `--uninstall` stops the server and removes the install folder, `op` and the desktop entry (your workspace is untouched).
+
 ### Manual
 
 ```bash
@@ -465,6 +495,7 @@ OpenPath/
 ├── requirements.txt        # fastapi, uvicorn, psutil, pydantic
 ├── start_openpath.bat      # Windows 1-click launcher (venv + deps + binary checks)
 ├── start_openpath.sh       # macOS / Linux 1-click launcher
+├── install.sh              # Linux one-line installer (packages, clone, venv, op, desktop entry)
 ├── examples/
 │   └── example_agent.py    # A full AI-style session with the SDK
 ├── packaging/
