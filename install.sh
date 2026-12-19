@@ -35,6 +35,7 @@ REPO_URL="${OPENPATH_REPO:-https://github.com/bipul-unexpected/OpeNpaTh.git}"
 BRANCH="${OPENPATH_BRANCH:-main}"
 INSTALL_DIR="${OPENPATH_DIR:-$HOME/OpeNpaTh}"
 BIN_DIR="${OPENPATH_BIN_DIR:-$HOME/.local/bin}"
+ORIGINAL_PATH="$PATH"
 WITH_TUNNEL=0
 FULL_ACCESS=0
 START=1
@@ -259,6 +260,10 @@ if [ "$added_path" -eq 0 ] && ! printf '%s' ":$PATH:" | grep -qF ":$BIN_DIR:"; t
   printf '\n# OpenPath\n%s\n' "$PATH_LINE" >> "$HOME/.profile"
 fi
 export PATH="$BIN_DIR:$PATH"
+case ":$ORIGINAL_PATH:" in
+  *":$BIN_DIR:"*) ;;
+  *) warn "This terminal does not know op yet. Run:  export PATH=\"$BIN_DIR:\$PATH\"   (or open a new terminal)" ;;
+esac
 
 # --- 5. optional tunnel binary ------------------------------------------------
 if [ "$WITH_TUNNEL" -eq 1 ]; then
@@ -304,10 +309,11 @@ say "Desktop entry: $DESKTOP_DIR/openpath.desktop"
 
 # --- 7. start -----------------------------------------------------------------
 if [ "$START" -eq 1 ]; then
-  OPEN_FLAG=--no-open
-  if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then OPEN_FLAG=--open; fi
+  OPEN_FLAG=""
+  if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then OPEN_FLAG="--open"; fi
   say "Starting OpenPath ..."
-  if "$BIN_DIR/op" up "$OPEN_FLAG"; then
+  # $OPEN_FLAG is intentionally unquoted: empty means no flag.
+  if "$BIN_DIR/op" up $OPEN_FLAG; then
     if [ "$FULL_ACCESS" -eq 1 ]; then
       "$BIN_DIR/op" access full --yes || warn "Full access was not set. Open the dashboard and switch it there."
     fi
