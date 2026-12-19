@@ -340,11 +340,32 @@ def print_project_line(row: dict) -> None:
     print(f"    agents  {len(row.get('agents') or [])}")
 
 
+def print_connection(folder: Path, host: str, port: int) -> None:
+    shown_host = "127.0.0.1" if host in ("", "0.0.0.0", "::") else host
+    base = f"http://{shown_host}:{port}"
+    token = ""
+    try:
+        cfg = json.loads((Path(folder) / "openpath_config.json").read_text(encoding="utf-8"))
+        token = str(cfg.get("token") or "")
+    except (OSError, ValueError):
+        pass
+    print("")
+    print("  Copy this for an AI agent:")
+    print(f"    Endpoint : {base}")
+    if token:
+        print(f"    API key  : {token}")
+        print(f"    Header   : Authorization: Bearer {token}")
+    else:
+        print("    API key  : not created yet - open the dashboard once")
+    print("")
+
+
 def cmd_up(args) -> int:
     note = read_note(args.data)
     if note and pid_alive(int(note["pid"])) and looks_like_server(int(note["pid"])):
         url = f"http://{note.get('host', '127.0.0.1')}:{note['port']}"
         print(f"Already running at {url}")
+        print_connection(data_dir(args.data), str(note.get("host") or ""), int(note["port"]))
         if args.open:
             webbrowser.open(url)
         return 0
@@ -390,6 +411,7 @@ def cmd_up(args) -> int:
             urllib.request.urlopen(base + "/api/ping", timeout=1)
             print(f"OpenPath {VERSION} is up at {base}")
             print(f"Config folder: {folder}")
+            print_connection(folder, host, port)
             if args.open:
                 print("The dashboard was asked to open in the browser.")
             return 0

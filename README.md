@@ -621,6 +621,8 @@ On macOS and Linux:
 ./op down
 ```
 
+`op up` prints the endpoint and the API key to copy into an AI agent. The same values are in `connection.md` in the dashboard.
+
 `py -3 openpath_cli.py` and `python3 openpath_cli.py` are the same program if `op` is not on your PATH yet.
 
 `start` matches Home: folder, goal, agent count, one folder each, and a folder per agent (`--agent-folder`, repeat it). `--no-tunnel` keeps it on this computer. `access full --yes` opens the folder fence for this process. Disk-wipe commands stay blocked. `browse` opens File Explorer, Finder, or the Linux folder window. `validate` checks a folder before you use it.

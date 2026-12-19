@@ -3169,6 +3169,9 @@ def shutdown_all() -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):  # type: ignore[no-untyped-def]
     init_once()
+    if getattr(sys.stdout, "isatty", lambda: False)():
+        print(f"  [OpenPath] Endpoint: http://127.0.0.1:{NET.get('port')}")
+        print(f"  [OpenPath] API key : {CONFIG.get('token')}\n")
     yield
     shutdown_all()
 
