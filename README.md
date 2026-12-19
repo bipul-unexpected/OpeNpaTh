@@ -94,17 +94,22 @@ Copy and paste:
 curl -fsSL https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/install.sh | bash
 ```
 
-That installs `git`, `python3`, `python3-venv` and `pip` with your distro's package manager (apt, dnf, yum, pacman, zypper or apk), clones this repository into `~/OpeNpaTh`, builds `.venv`, puts the `op` command in `~/.local/bin`, adds a desktop entry, starts the dashboard and prints its URL.
+That installs `git`, `python3`, `python3-venv` and `pip` with your distro's package manager (apt, dnf, yum, pacman, zypper or apk), downloads `cloudflared`, clones this repository into `~/OpeNpaTh`, builds `.venv`, puts the `op` command in `~/.local/bin`, adds a desktop entry, starts the dashboard with a Cloudflare tunnel and prints the public endpoint plus the API key to copy into an AI agent.
 
 Extra switches go after `bash -s --`:
 
 ```bash
-# install cloudflared too and open the folder fence for this account
-curl -fsSL https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/install.sh | bash -s -- --tunnel --full-access
+# open the folder fence for this account, then start
+curl -fsSL https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/install.sh | bash -s -- --full-access
 
-# pick folders, install only, do not start
-curl -fsSL https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/install.sh | bash -s -- --dir ~/apps/OpeNpaTh --bin-dir ~/.local/bin --no-start
+# no tunnel, install only, do not start
+curl -fsSL https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/install.sh | bash -s -- --no-tunnel --no-start
+
+# pick folders
+curl -fsSL https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/install.sh | bash -s -- --dir ~/apps/OpeNpaTh --bin-dir ~/.local/bin
 ```
+
+`op up` starts a tunnel automatically: the Cloudflare named tunnel when a tunnel token is saved, ngrok when an ngrok authtoken is saved, otherwise a Cloudflare quick tunnel. Add `--tunnel none` to keep it local.
 
 Then:
 

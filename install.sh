@@ -16,13 +16,13 @@
 #    2. Clones or updates https://github.com/bipul-unexpected/OpeNpaTh into ~/OpeNpaTh
 #    3. Creates .venv and installs fastapi, uvicorn, psutil, pydantic
 #    4. Puts the `op` command in ~/.local/bin and adds it to PATH
-#    5. Optionally installs cloudflared, adds a desktop entry, starts the server
+#    5. Installs cloudflared, adds a desktop entry, starts the server and its tunnel
 #
 #  Options:
 #    --dir PATH        Install folder            (default: ~/OpeNpaTh)
 #    --bin-dir PATH    Where `op` is written     (default: ~/.local/bin)
 #    --branch NAME     Git branch                (default: main)
-#    --tunnel          Download cloudflared into the bin folder
+#    --tunnel          Install cloudflared (default; --no-tunnel to skip)
 #    --full-access     After start, open the folder fence (op access full --yes)
 #    --no-start        Install only, do not start the server
 #    --start           Start the server after install (default)
@@ -36,7 +36,7 @@ BRANCH="${OPENPATH_BRANCH:-main}"
 INSTALL_DIR="${OPENPATH_DIR:-$HOME/OpeNpaTh}"
 BIN_DIR="${OPENPATH_BIN_DIR:-$HOME/.local/bin}"
 ORIGINAL_PATH="$PATH"
-WITH_TUNNEL=0
+WITH_TUNNEL=1
 FULL_ACCESS=0
 START=1
 UNINSTALL=0
@@ -59,7 +59,8 @@ Options:
   --dir PATH        Install folder            (default: ~/OpeNpaTh)
   --bin-dir PATH    Where `op` is written     (default: ~/.local/bin)
   --branch NAME     Git branch                (default: main)
-  --tunnel          Download cloudflared into the bin folder
+  --tunnel          Install cloudflared (default)
+  --no-tunnel       Skip cloudflared
   --full-access     After start, open the folder fence (op access full --yes)
   --no-start        Install only, do not start the server
   --start           Start the server after install (default)
@@ -77,6 +78,7 @@ while [ $# -gt 0 ]; do
     --branch)     BRANCH="${2:?--branch needs a name}"; shift 2 ;;
     --branch=*)   BRANCH="${1#--branch=}"; shift ;;
     --tunnel)     WITH_TUNNEL=1; shift ;;
+    --no-tunnel)  WITH_TUNNEL=0; shift ;;
     --full-access) FULL_ACCESS=1; shift ;;
     --start)      START=1; shift ;;
     --no-start)   START=0; shift ;;

@@ -109,7 +109,7 @@ def main():
         check("version matches server.py", code == 0 and match and out.strip() == match.group(1) == openpath_cli.VERSION, out.strip())
 
         code, out, err = run([
-            "--data", data, "up", "--port", str(port), "--workspace", ws,
+            "--data", data, "up", "--port", str(port), "--workspace", ws, "--tunnel", "none",
         ])
         check("up starts the server", code == 0 and base in out, err or out)
         up_out = out

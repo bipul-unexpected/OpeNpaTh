@@ -22,6 +22,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -340,32 +341,90 @@ def print_project_line(row: dict) -> None:
     print(f"    agents  {len(row.get('agents') or [])}")
 
 
-def print_connection(folder: Path, host: str, port: int) -> None:
+def print_connection(folder: Path, host: str, port: int, public: str = "") -> None:
     shown_host = "127.0.0.1" if host in ("", "0.0.0.0", "::") else host
     base = f"http://{shown_host}:{port}"
     token = ""
+    access = "folder"
     try:
         cfg = json.loads((Path(folder) / "openpath_config.json").read_text(encoding="utf-8"))
         token = str(cfg.get("token") or "")
+        access = str(cfg.get("access") or "folder")
     except (OSError, ValueError):
         pass
     print("")
     print("  Copy this for an AI agent:")
-    print(f"    Endpoint : {base}")
+    print(f"    Endpoint : {public or base}")
+    if public:
+        print(f"    Local    : {base}")
     if token:
         print(f"    API key  : {token}")
         print(f"    Header   : Authorization: Bearer {token}")
     else:
         print("    API key  : not created yet - open the dashboard once")
+    if access == "full":
+        print("    Access   : full")
+    else:
+        print("    Access   : folder   (full: op access full --yes)")
     print("")
+
+
+def _binary_present(name: str, configured: str = "") -> bool:
+    if configured:
+        path = os.path.expanduser(os.path.expandvars(str(configured).strip().strip('"')))
+        return os.path.isfile(path)
+    if shutil.which(name):
+        return True
+    exe = name + (".exe" if os.name == "nt" else "")
+    for folder in (Path.home() / ".local" / "bin", Path("/opt/homebrew/bin"), Path("/usr/local/bin"),
+                   Path.home() / "bin", app_root() / "bin"):
+        if (folder / exe).is_file():
+            return True
+    return False
+
+
+def tunnel_plan(folder: Path, explicit: str | None) -> list[str]:
+    """Which tunnel to start: explicit flag, else the configured one, else Cloudflare."""
+    if explicit == "none":
+        return []
+    if explicit == "both":
+        return ["cloudflare", "ngrok"]
+    if explicit:
+        return [explicit]
+    try:
+        cfg = json.loads((Path(folder) / "openpath_config.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cfg = {}
+    tc = cfg.get("tunnel") or {}
+    cf = _binary_present("cloudflared", tc.get("cloudflared_path") or "")
+    ng = _binary_present("ngrok", tc.get("ngrok_path") or "")
+    if cf and tc.get("cf_mode") == "named" and tc.get("cf_tunnel_token"):
+        return ["cloudflare"]
+    if ng and tc.get("ngrok_authtoken"):
+        return ["ngrok"]
+    if cf:
+        return ["cloudflare"]
+    return []
+
+
+def current_public(client: Client) -> str:
+    try:
+        state = client.call("GET", "/api/state", timeout=10)
+        urls = (state.get("tunnels") or {}).get("urls") or {}
+        return str(urls.get("primary") or "")
+    except (CliError, OSError, ValueError):
+        return ""
 
 
 def cmd_up(args) -> int:
     note = read_note(args.data)
     if note and pid_alive(int(note["pid"])) and looks_like_server(int(note["pid"])):
-        url = f"http://{note.get('host', '127.0.0.1')}:{note['port']}"
+        host = str(note.get("host") or "127.0.0.1")
+        port = int(note["port"])
+        shown = "127.0.0.1" if host in ("", "0.0.0.0", "::") else host
+        url = f"http://{shown}:{port}"
         print(f"Already running at {url}")
-        print_connection(data_dir(args.data), str(note.get("host") or ""), int(note["port"]))
+        print_connection(data_dir(args.data), host, port, current_public(Client(url)))
         if args.open:
             webbrowser.open(url)
         return 0
@@ -387,8 +446,8 @@ def cmd_up(args) -> int:
         cmd += ["--workspace", args.workspace]
     if args.mode:
         cmd += ["--mode", MODES.get(args.mode, args.mode)]
-    if args.tunnel:
-        cmd += ["--tunnel", args.tunnel]
+    if args.tunnel == "none":
+        cmd += ["--tunnel", "none"]
     if args.rotate_token:
         cmd.append("--rotate-token")
     cmd.append("--open" if args.open else "--no-open")
@@ -401,7 +460,8 @@ def cmd_up(args) -> int:
     with log_path.open("a", encoding="utf-8") as handle:
         proc = subprocess.Popen(cmd, cwd=str(app_root()), env=env, stdout=handle, stderr=subprocess.STDOUT, **flags)
     write_note(args.data, {"pid": proc.pid, "port": port, "host": host})
-    base = f"http://{host}:{port}"
+    shown = "127.0.0.1" if host in ("", "0.0.0.0", "::") else host
+    base = f"http://{shown}:{port}"
     deadline = time.time() + 25
     while time.time() < deadline:
         if proc.poll() is not None:
@@ -411,7 +471,22 @@ def cmd_up(args) -> int:
             urllib.request.urlopen(base + "/api/ping", timeout=1)
             print(f"OpenPath {VERSION} is up at {base}")
             print(f"Config folder: {folder}")
-            print_connection(folder, host, port)
+            client = Client(base)
+            providers = tunnel_plan(folder, args.tunnel)
+            for provider in providers:
+                try:
+                    client.call("POST", "/api/tunnel/control", {"action": "start", "provider": provider}, timeout=60)
+                    print(f"Tunnel: {provider} starting ...")
+                except CliError as exc:
+                    print(f"Tunnel {provider}: {exc}")
+            public = current_public(client)
+            wait_until = time.time() + (40 if providers and not public else 0)
+            while not public and time.time() < wait_until:
+                time.sleep(0.5)
+                public = current_public(client)
+            if providers and not public:
+                print("Tunnel: not online yet (op tunnel status)")
+            print_connection(folder, host, port, public)
             if args.open:
                 print("The dashboard was asked to open in the browser.")
             return 0
