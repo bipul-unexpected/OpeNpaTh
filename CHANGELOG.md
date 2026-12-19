@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `docs/AI-AGENTS.md`: a complete guide for AI agents (connection, SDK, HTTP API, approvals, rules, workflows, error codes).
+- `op up`, `op prompt`, the server banner and `connection.md` all show the agent guide link next to the endpoint and API key, as a paste-ready prompt.
 - `op up` establishes a tunnel by default (Cloudflare named if a tunnel token is saved, ngrok if an authtoken is saved, otherwise a Cloudflare quick tunnel) and prints the public endpoint, API key and the `Authorization: Bearer` header to copy into an AI agent. `--tunnel none` keeps it local. `start_openpath.sh` / `server.py` print the local endpoint and key in the terminal (never in the log file).
 - `install.sh`: one-line Linux installer. Downloads `cloudflared` by default (`--no-tunnel` to skip). Installs git/python3/venv/pip through apt, dnf, yum, pacman, zypper or apk, clones the repository into `~/OpeNpaTh`, builds `.venv`, puts `op` in `~/.local/bin`, adds a desktop entry, optionally installs cloudflared, and starts the dashboard.
   `curl -fsSL https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/install.sh | bash`

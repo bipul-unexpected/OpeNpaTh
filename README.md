@@ -162,6 +162,10 @@ Add agents into the same project folder, or one folder each. Each agent has its 
 
    > You can work directly in my local project through OpenPath. Read the connection.md below, copy the OpenPathClient class into your Python sandbox, call `handshake()` first, then help me add a login page. Snapshot with `git_snapshot()` before large changes.
 
+The same instructions are public for any AI: [`docs/AI-AGENTS.md`](docs/AI-AGENTS.md)
+(<https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/docs/AI-AGENTS.md>).
+`op up` prints that link with your endpoint and API key as a paste-ready prompt, every time it runs.
+
 The AI then runs code like:
 
 ```python
@@ -513,6 +517,7 @@ OpenPath/
 ├── website/                # Marketing site source (openpath.biz.id is still deployed from the separate opwebui project)
 ├── design/1.html … 5.html  # The original UI design files that were unified
 ├── docs/
+│   ├── AI-AGENTS.md        # Agent guide: connect, SDK, API, rules, workflows
 │   ├── SPEC.md             # The original build specification
 │   └── screenshots/        # Real screenshots of the running app
 ├── CHANGELOG.md

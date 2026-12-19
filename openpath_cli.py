@@ -35,6 +35,7 @@ from pathlib import Path
 
 # Keep this in step with VERSION in server.py.
 VERSION = "1.3.0"
+AGENT_DOC_URL = "https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/docs/AI-AGENTS.md"
 
 GUIDE = """
 OpenPath command line  v{version}
@@ -61,6 +62,7 @@ the commands below. Pass --help after any command for its options.
   op board                      shared messages
   op board say --text "..." --to all
   op connection                 text to paste into an AI (includes tokens)
+  op prompt                     agent guide link + prompt to copy
   op access                     folder or full
   op access full --yes          open the folder fence (still blocks disk wipes)
   op access folder              put the folder fence back
@@ -353,21 +355,23 @@ def print_connection(folder: Path, host: str, port: int, public: str = "") -> No
     except (OSError, ValueError):
         pass
     print("")
-    print("  Copy this for an AI agent:")
-    print(f"    Endpoint : {public or base}")
+    print("  Copy this into an AI agent:")
+    print(f"    Read {AGENT_DOC_URL} and use it as your guide.")
+    print(f"    Endpoint: {public or base}")
     if public:
-        print(f"    Local    : {base}")
-    else:
-        print("    Note     : local only - a remote AI agent needs a tunnel URL (op up starts one)")
+        print(f"    Local: {base}")
+    elif not public:
+        print("    Note: local only - a remote AI agent needs a tunnel URL (op up starts one)")
     if token:
-        print(f"    API key  : {token}")
-        print(f"    Header   : Authorization: Bearer {token}")
+        print(f"    API key: {token}")
+        print(f"    Header: Authorization: Bearer {token}")
     else:
-        print("    API key  : not created yet - open the dashboard once")
+        print("    API key: not created yet - open the dashboard once")
     if access == "full":
-        print("    Access   : full")
+        print("    Access: full")
     else:
-        print("    Access   : folder   (full: op access full --yes)")
+        print("    Access: folder (full: op access full --yes)")
+    print("    Call GET /api/handshake first, then do the work I ask.")
     print("")
 
 
@@ -497,6 +501,20 @@ def cmd_up(args) -> int:
         except (urllib.error.URLError, TimeoutError, OSError):
             time.sleep(0.25)
     raise CliError(f"The server process {proc.pid} did not answer at {base}. See {log_path}")
+
+
+def cmd_prompt(args) -> int:
+    folder = data_dir(args.data)
+    note = read_note(args.data) or {}
+    host = str(note.get("host") or "127.0.0.1")
+    port = int(note.get("port") or 8000)
+    public = ""
+    pid = int(note.get("pid") or 0)
+    if pid and pid_alive(pid):
+        shown = "127.0.0.1" if host in ("", "0.0.0.0", "::") else host
+        public = current_public(Client(f"http://{shown}:{port}"))
+    print_connection(folder, host, port, public)
+    return 0
 
 
 def cmd_down(args) -> int:
@@ -1304,6 +1322,7 @@ def build_parser() -> argparse.ArgumentParser:
     sdk.add_argument("--out")
     sdk.set_defaults(func=cmd_sdk, needs_client=True)
 
+    sub.add_parser("prompt", help="Show the AI agent guide link and a paste-ready prompt").set_defaults(func=cmd_prompt, needs_client=False)
     sub.add_parser("help", help="Show the short guide").set_defaults(func=None, needs_client=False)
     return parser
 

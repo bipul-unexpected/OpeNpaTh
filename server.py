@@ -127,6 +127,7 @@ def _data_dir() -> Path:
 
 
 VERSION = "1.3.0"
+AGENT_DOC_URL = "https://raw.githubusercontent.com/bipul-unexpected/OpeNpaTh/main/docs/AI-AGENTS.md"
 APP_DIR = _bundle_dir()
 DATA_DIR = _data_dir()
 CONFIG_PATH = DATA_DIR / "openpath_config.json"
@@ -2939,6 +2940,7 @@ def build_connection_md() -> str:
 
 > Generated {now_iso()} by OpenPath v{VERSION} · Mode: **{CONFIG.get('mode')}** · Preset: **{CONFIG.get('preset')}**
 > Paste this whole file into your AI assistant. It explains how to operate the operator's local workspace safely.
+> Agent guide (public): {AGENT_DOC_URL}
 {no_tunnel}
 ## 0. TL;DR for the AI
 
@@ -3170,8 +3172,15 @@ def shutdown_all() -> None:
 async def lifespan(_app: FastAPI):  # type: ignore[no-untyped-def]
     init_once()
     if getattr(sys.stdout, "isatty", lambda: False)():
-        print(f"  [OpenPath] Endpoint: http://127.0.0.1:{NET.get('port')}")
-        print(f"  [OpenPath] API key : {CONFIG.get('token')}\n")
+        endpoint = f"http://127.0.0.1:{NET.get('port')}"
+        print(f"  [OpenPath] Endpoint: {endpoint}")
+        print(f"  [OpenPath] API key : {CONFIG.get('token')}")
+        print(f"  [OpenPath] Agent guide: {AGENT_DOC_URL}")
+        print("  [OpenPath] Paste this into an AI agent:")
+        print(f"    Read {AGENT_DOC_URL} and use it as your guide.")
+        print(f"    Endpoint: {endpoint}")
+        print(f"    API key: {CONFIG.get('token')}")
+        print("    Call GET /api/handshake first, then do the work I ask.\n")
     yield
     shutdown_all()
 
@@ -3549,6 +3558,7 @@ def connection_block(project: Optional[dict] = None) -> str:
                 "OpenPath connection",
                 f"URL: {url}",
                 f"Token: {tok}",
+                f"Agent guide: {AGENT_DOC_URL}",
                 "Paste this into your AI. Call handshake() first. Work only inside the folder.",
             ])
         lines = [
@@ -3558,6 +3568,7 @@ def connection_block(project: Optional[dict] = None) -> str:
             f"Folder: {proj.get('root')}",
             "",
             "Paste this into your AI. Call handshake() first, then goal().",
+            f"Agent guide: {AGENT_DOC_URL}",
             "Work only inside your folder. Talk to the other agents with say() and inbox().",
             "Do not rewrite goal.md after it exists. The operator owns the goal.",
             "",
